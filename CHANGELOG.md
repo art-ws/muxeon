@@ -1,3 +1,12 @@
+## [0.1.34](https://github.com/art-ws/muxeon/compare/v0.1.33...v0.1.34) (2027-01-01)
+
+
+### Changes
+
+* **T385:** voice mode switches itself off after half a minute without a word
+
+  The line counts the last ten seconds down, and words that were not sent go to the composer. Waiting for the agent's answer does not count, or the answer would not be heard; the interval is a preference, "never" included. ([b812ad4](https://github.com/art-ws/muxeon/commit/b812ad4c797c61b7593ecc9ceca762e669365317))
+
 ## [0.1.33](https://github.com/art-ws/muxeon/compare/v0.1.32...v0.1.33) (2027-01-01)
 
 
