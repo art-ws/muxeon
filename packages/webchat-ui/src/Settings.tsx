@@ -19,6 +19,8 @@ import type { Theme } from "./theme";
 import { TOOLS, type ToolId, type ToolScope, toggleTool } from "./tools";
 import type { PeerInfo } from "./types";
 import { type Visibility, setMode, toggleAgent } from "./visibility";
+import { PAUSE_MAX, PAUSE_MIN, type VoicePrefs, defaultSendWord } from "./voice-prefs";
+import type { VoiceSendMode } from "./voice-utterance";
 
 export function SettingsView(props: {
   follow: boolean;
@@ -62,6 +64,8 @@ export function SettingsView(props: {
   /** "Desktop notifications for alarms" (§22.7). */
   alarmNotify?: boolean;
   onAlarmNotify?: (on: boolean) => void;
+  /** The voice mode (§24.8, FR-228); absent ⇒ the server has none — no section. */
+  voice?: VoiceSettingsProps;
 }): React.JSX.Element {
   const t = useT();
   const onlySelected = props.visibility.mode === "selected";
@@ -145,6 +149,7 @@ export function SettingsView(props: {
             onNotify={props.onAlarmNotify ?? (() => undefined)}
           />
         )}
+        {props.voice !== undefined && <VoiceSettings {...props.voice} panelLang={props.lang} />}
         {/* the toolbar picker (§12.10.3, FR-173): the WHOLE catalogue, in the
             order the topbar prints it, so the list reads as a preview of the bar.
             Actions the open chat cannot take are listed all the same — the
@@ -288,6 +293,133 @@ function AlarmSettings(props: {
         onChange={onNotify}
       />
     </section>
+  );
+}
+
+interface VoiceSettingsProps {
+  prefs: VoicePrefs;
+  onPrefs: (prefs: VoicePrefs) => void;
+  /** The speech language in force — the chosen one or the default (§24.4). */
+  lang: string;
+  /** What the server has a model for. */
+  langs: readonly string[];
+}
+
+const SEND_MODES: readonly { readonly mode: VoiceSendMode; readonly label: string }[] = [
+  { mode: "both", label: "after the word or a pause" },
+  { mode: "pause", label: "after a pause" },
+  { mode: "word", label: "after the word only" },
+];
+
+const PAUSES = [PAUSE_MIN, 1.5, 2, 2.5, 3, 4, 5, 7, PAUSE_MAX];
+
+// The Voice section (§24.8, FR-228): every preference of the voice mode, and the only
+// place for them — the chat shows none. Each has a working default, and what does not
+// apply to the chosen way of sending is not shown.
+function VoiceSettings(props: VoiceSettingsProps & { panelLang: Lang }): React.JSX.Element {
+  const t = useT();
+  const { prefs, onPrefs, lang } = props;
+  const nameOf = new Intl.DisplayNames([props.panelLang], { type: "language" });
+  return (
+    <section className="settings-section">
+      <h2>{t("Voice")}</h2>
+      <SettingField
+        label={t("Speech language")}
+        hint={t("What you speak; it is recognized in this browser")}
+      >
+        <select
+          className="settings-select"
+          aria-label={t("Speech language")}
+          value={lang}
+          onChange={(event) => {
+            // the send word belongs to a language: a new one starts with its own
+            const { word: _, ...rest } = prefs;
+            onPrefs({ ...rest, lang: event.target.value });
+          }}
+        >
+          {props.langs.map((code) => (
+            <option key={code} value={code}>
+              {nameOf.of(code) ?? code}
+            </option>
+          ))}
+        </select>
+      </SettingField>
+      <SettingField label={t("Send messages")} hint={t("When a dictated message leaves by itself")}>
+        <select
+          className="settings-select"
+          aria-label={t("Send messages")}
+          value={prefs.mode}
+          onChange={(event) => onPrefs({ ...prefs, mode: event.target.value as VoiceSendMode })}
+        >
+          {SEND_MODES.map(({ mode, label }) => (
+            <option key={mode} value={mode}>
+              {t(label)}
+            </option>
+          ))}
+        </select>
+      </SettingField>
+      {prefs.mode !== "word" && (
+        <SettingField
+          label={t("Pause")}
+          hint={t("Silence that ends the message; an unfinished thought gets twice as long")}
+        >
+          <select
+            className="settings-select"
+            aria-label={t("Pause")}
+            value={prefs.pause}
+            onChange={(event) => onPrefs({ ...prefs, pause: Number(event.target.value) })}
+          >
+            {PAUSES.map((seconds) => (
+              <option key={seconds} value={seconds}>
+                {`${seconds} ${t("s")}`}
+              </option>
+            ))}
+          </select>
+        </SettingField>
+      )}
+      {prefs.mode !== "pause" && (
+        <SettingField
+          label={t("Send word")}
+          hint={t("Said last, it sends the message and is not part of it")}
+        >
+          <input
+            type="text"
+            className="settings-select settings-word"
+            aria-label={t("Send word")}
+            placeholder={defaultSendWord(lang)}
+            value={prefs.word ?? ""}
+            onChange={(event) => {
+              const { word: _, ...rest } = prefs;
+              const word = event.target.value;
+              onPrefs(word === "" ? rest : { ...rest, word });
+            }}
+          />
+        </SettingField>
+      )}
+      <SettingSwitch
+        label={t("Attach the recording")}
+        hint={t("Send the sound of each dictated message along with its text")}
+        checked={prefs.attach}
+        onChange={(attach) => onPrefs({ ...prefs, attach })}
+      />
+    </section>
+  );
+}
+
+/** A settings row whose control is not a switch. */
+function SettingField(props: {
+  label: string;
+  hint: string;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className="settings-row" title={props.hint}>
+      <span className="settings-label">
+        {props.label}
+        <span className="settings-hint">{props.hint}</span>
+      </span>
+      {props.children}
+    </div>
   );
 }
 

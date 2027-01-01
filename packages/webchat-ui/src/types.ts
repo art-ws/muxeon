@@ -148,9 +148,37 @@ export interface ReactionNotify {
   readonly code?: string;
 }
 
+/** A message read aloud (§24.6.3, FR-225) — the state beside the record. */
+export interface SpeechView {
+  readonly state: "pending" | "ready" | "failed" | "skipped";
+  readonly blob?: string;
+  readonly mime?: string;
+  /** Only the beginning was read (§24.6.2). */
+  readonly truncated?: boolean;
+  readonly reason?: string;
+}
+
+/** One file of the recognizer (§24.9): its name on our server and what it must be. */
+export interface VoiceFile {
+  readonly file: string;
+  readonly size: number;
+  readonly sha256: string;
+}
+
+/** The voice mode as the server offers it (§24.8, `GET /api/session`). */
+export interface VoiceOffer {
+  readonly relaxed: VoiceFile;
+  readonly plain: VoiceFile;
+  readonly vad: VoiceFile;
+  readonly models: readonly (VoiceFile & { readonly languages: readonly string[] })[];
+  readonly vocabulary: readonly string[];
+}
+
 export interface HistoryPage {
   readonly records: readonly ChatRecord[];
   readonly nextBefore?: string;
+  /** Speech of the records on this page (§24.6.3), keyed by message id. */
+  readonly speech?: Readonly<Record<string, SpeechView>>;
   /**
    * Reactions of the records on this page (§19.5), keyed by message id — BESIDE the
    * records, never inside them: an envelope stays verbatim wherever it is served.
@@ -247,6 +275,13 @@ export interface TopicList {
 }
 
 export type PanelEvent =
+  | {
+      /** A message's speech changed (§24.6.3, FR-225). */
+      readonly type: "speech";
+      readonly peer: string;
+      readonly id: string;
+      readonly speech: SpeechView;
+    }
   | {
       readonly type: "message";
       readonly record: ChatRecord;

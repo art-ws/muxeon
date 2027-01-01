@@ -205,6 +205,7 @@ export function ChatView(props: {
         {...(props.anchor !== undefined ? { anchor: props.anchor } : {})}
         {...(props.onReply !== undefined ? { onReply: props.onReply } : {})}
         reactable
+        speakable={!person}
       />
     </>
   );
@@ -278,6 +279,8 @@ function MessageFeed(props: {
   anchor?: string | undefined;
   /** 1:1 feed ⇒ bubbles take reactions (§19.10); a broadcast feed does not. */
   reactable?: boolean;
+  /** A chat with an agent ⇒ its messages can be read aloud (§24.7). */
+  speakable?: boolean;
   /** Quote a message in the composer (FR-178); absent ⇒ no reply buttons. */
   onReply?: (record: ChatRecord) => void;
 }): React.JSX.Element {
@@ -380,6 +383,7 @@ function MessageFeed(props: {
                   : props.peerName
               }
               {...(props.reactable === true ? { reactable: true } : {})}
+              {...(props.speakable === true ? { speakable: true } : {})}
               {...(quoted.has(record.id) ? { quote: quoted.get(record.id) } : {})}
               {...(props.onReply !== undefined ? { onReply: () => props.onReply?.(record) } : {})}
             />
@@ -640,6 +644,8 @@ function Bubble(props: {
    * author to notify, so a badge there would mean nothing (decision §19.12-Q3).
    */
   reactable?: boolean;
+  /** In a chat with an agent: offer ▶ on what the agent wrote (§24.7). */
+  speakable?: boolean;
   /**
    * This bubble ANSWERS an earlier message (FR-178): the quoted id and, when the
    * thread already holds it, the record itself. Absent ⇒ no quote line — either
@@ -714,6 +720,7 @@ function Bubble(props: {
             peer={props.chatPeer}
             messageId={props.record.id}
             {...(props.onReply !== undefined ? { onReply: props.onReply } : {})}
+            speakable={props.speakable === true && !props.mine && !asIs && text !== undefined}
           />
         )}
         <span className="bubble-meta">

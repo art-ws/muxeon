@@ -3613,3 +3613,155 @@ dialog.alarm-dialog::backdrop {
     transition: border-color 120ms ease;
   }
 }
+
+/* --- the voice mode (§24.3, FR-218) -------------------------------------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* the line stands where the field was; the field keeps its text behind it */
+.composer-shell[hidden] {
+  display: none;
+}
+
+.voice-line {
+  align-items: center;
+  min-height: 38px;
+}
+
+/* the indicator: a dot that breathes with the voice (--level, 0…1) — and a switch */
+.voice-meter {
+  --level: 0;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.voice-meter:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.voice-meter:disabled {
+  cursor: default;
+}
+
+.voice-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--text-dim);
+}
+
+.voice-line[data-state="listening"] .voice-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 calc(var(--level) * 11px) color-mix(in srgb, var(--accent) 28%, transparent);
+  transition: box-shadow 0.08s linear;
+}
+
+/* muted: hollow — the state is in the shape, not in the color alone */
+.voice-line[data-state="listening"] .voice-meter.muted .voice-dot {
+  background: transparent;
+  border: 2px solid var(--text-dim);
+  box-shadow: none;
+}
+
+.voice-line[data-state="speaking"] .voice-dot {
+  background: var(--idle);
+}
+
+.voice-line[data-state="problem"] .voice-dot {
+  background: var(--failed);
+}
+
+.voice-text {
+  flex: 1;
+  min-width: 0;
+  max-height: 30vh;
+  overflow-y: auto;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  padding: 8px 4px;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button.voice-text {
+  cursor: text;
+}
+
+/* words that may still change, and the line's own remarks */
+.voice-text .tentative,
+.voice-status {
+  color: var(--text-dim);
+}
+
+/* the countdown: a ring filling around the send button — drawn apart from it, so the
+   button's own hover does not wipe it (the pointer is often right there) */
+.voice-send {
+  --progress: 0;
+  position: relative;
+}
+
+.voice-send::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--progress) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 0);
+  pointer-events: none;
+}
+
+.voice-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-raised);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.voice-action:hover {
+  background: var(--bg-hover);
+}
+
+/* ▶ on a bubble: a running or failed one is not a hover secret */
+.reaction-add.shown {
+  opacity: 1;
+}
+
+.reaction-add.waiting {
+  opacity: 0.5;
+}
+
+.speech-note {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+.settings-word {
+  width: 11em;
+  cursor: text;
+}

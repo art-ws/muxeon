@@ -36,6 +36,7 @@ import { type ReactionsApi, ReactionsContext } from "./reactions-context";
 import { type Route, parseRoute, routeHash } from "./route";
 import type { ServerInfo } from "./server-info";
 import { SESSION_CHECK_MS, renewDueAt } from "./session";
+import { SpeechContext } from "./speech-context";
 import {
   type PanelState,
   applyEvent,
@@ -43,6 +44,7 @@ import {
   applyOutgoing,
   applyPeers,
   applyReactions,
+  applySpeech,
   applyTopicList,
   initialState,
   reactionsOf,
@@ -58,10 +60,14 @@ import {
   type PanelEvent,
   type PeerInfo,
   type ReactionView,
+  type SpeechView,
   type TopicList,
+  type VoiceOffer,
   peerKind,
 } from "./types";
+import { useVoice } from "./use-voice";
 import { loadVisibility, saveVisibility, visiblePeers } from "./visibility";
+import { loadVoicePrefs, saveVoicePrefs, speechLang } from "./voice-prefs";
 
 type Action =
   | { kind: "peers"; peers: Parameters<typeof applyPeers>[1] }
@@ -70,6 +76,7 @@ type Action =
   | { kind: "outgoing"; record: ChatRecord; topicId?: string }
   | { kind: "topics"; peer: string; list: TopicList }
   | { kind: "reactions"; messageId: string; reactions: readonly ReactionView[] }
+  | { kind: "speech"; messageId: string; speech: SpeechView }
   | { kind: "event"; event: PanelEvent };
 
 // The panel is one operator (§12.1): anything that is not a listed peer is "us".
@@ -93,6 +100,8 @@ const makeReducer =
         return applyTopicList(state, action.peer, action.list);
       case "reactions":
         return applyReactions(state, action.messageId, action.reactions);
+      case "speech":
+        return applySpeech(state, action.messageId, action.speech);
       case "event":
         return applyEvent(state, action.event, (name) => !isPeer(name), { self: self() });
       default:
@@ -520,6 +529,13 @@ function Panel(props: {
       .catch(() => undefined);
   }, []);
 
+  // The voice mode (§24): what the server offers — absent ⇒ no button, no ▶, no section.
+  const [voiceOffer, setVoiceOffer] = useState<VoiceOffer | undefined>(undefined);
+  const [voicePrefs, setVoicePrefs] = useState(() => loadVoicePrefs());
+  useEffect(() => saveVoicePrefs(voicePrefs), [voicePrefs]);
+  const voiceLangs = voiceOffer?.models.flatMap((model) => model.languages) ?? [];
+  const voiceLang = speechLang(voicePrefs, props.lang, voiceLangs);
+
   // Session auto-renewal (T125, FR-86): learn when the token dies, slide it
   // forward at the half-life of the window — an open panel never logs itself
   // out, a closed one expires on the server's schedule. A 401 on renew means
@@ -531,7 +547,10 @@ function Panel(props: {
     };
     void api
       .sessionInfo()
-      .then((info) => learn(info.expiresAt))
+      .then((info) => {
+        learn(info.expiresAt);
+        setVoiceOffer(info.voice);
+      })
       .catch(() => undefined); // a hiccup — the next 401 lands on login anyway
     const tick = (): void => {
       if (Date.now() < dueAt) return;
@@ -600,6 +619,8 @@ function Panel(props: {
     [alarmsEnabled, alarms, applyAlarm],
   );
 
+  // The feed below is subscribed once; the voice hook is set up further down.
+  const voiceRef = useRef<ReturnType<typeof useVoice> | undefined>(undefined);
   // initial peers + the live feed
   const onIdentity = props.onIdentity;
   useEffect(() => {
@@ -630,9 +651,15 @@ function Panel(props: {
           return;
         }
         dispatch({ kind: "event", event });
+        // …and what the voice mode reads aloud follows the same feed (§24.7)
+        if (event.type === "message") voiceRef.current?.onMessage(event.record);
+        if (event.type === "speech") voiceRef.current?.onSpeech(event.id, event.speech);
       },
       onAuthLost: props.onAuthLost,
-      onOpen: loadAlarms,
+      onOpen: () => {
+        loadAlarms();
+        voiceRef.current?.onReconnect();
+      },
     });
   }, [props.onAuthLost, onIdentity, applyAlarm, loadAlarms]);
 
@@ -751,7 +778,13 @@ function Panel(props: {
   }, []);
 
   const send = useCallback(
-    async (to: string, draft: Draft, replyTo?: string, topic?: string): Promise<void> => {
+    async (
+      to: string,
+      draft: Draft,
+      replyTo?: string,
+      topic?: string,
+      voice?: { lang: string },
+    ): Promise<void> => {
       const id = api.newMessageId(); // §10.9: the client owns the retry id
       const blobs = draft.blobs.map((blob) => blob.id);
       await api.sendMessage({
@@ -765,6 +798,8 @@ function Panel(props: {
         // The open topic files the message (§23.2): the composer's choice wins
         // over the quoted message's topic.
         ...(topic !== undefined ? { topicId: topic } : {}),
+        // Dictated (§24.5) — it takes a text: an attachment alone was not.
+        ...(voice !== undefined && draft.text !== "" ? { voice } : {}),
       });
       dispatch({
         kind: "outgoing",
@@ -850,207 +885,245 @@ function Panel(props: {
   useEffect(() => setCommandOpen(false), [openChat]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: same — a quote is dropped when the open chat changes
   useEffect(() => setReplyTo(undefined), [openChat]);
+  // Everything leaves the open chat through here — typed or dictated.
+  const sendHere = async (draft: Draft, spoken: boolean): Promise<void> => {
+    if (openChat === undefined) return;
+    await send(openChat, draft, replyTo?.id, topicId, spoken ? { lang: voiceLang } : undefined);
+    setReplyTo(undefined); // the quote belongs to the message that just left
+  };
+  const voice = useVoice({
+    offer: voiceOffer,
+    lang: voiceLang,
+    prefs: voicePrefs,
+    peer: openPeer !== undefined && chatSurface(openPeer) === "agent" ? openChat : undefined,
+    context: () =>
+      [
+        ...(voiceOffer?.vocabulary ?? []),
+        ...(topicList?.topics.filter((topic) => topic.id === topicId).map((topic) => topic.path) ??
+          []),
+        ...state.peers
+          .filter((peer) => peerKind(peer) === "agent")
+          .flatMap((peer) => [peer.title ?? "", peer.name]),
+      ].join(" "),
+    onSend: (draft) => sendHere(draft, true),
+    speechOf: useCallback((id: string) => stateRef.current.speech[id], []),
+    onSpeech: (messageId, speech) => dispatch({ kind: "speech", messageId, speech }),
+  });
+  voiceRef.current = voice;
   // A person in DND gets the quiet part of an alarm only (§22.11-Q3) — their own
   // row carries the flag (§17.7); a legacy operator has no DND.
   const dnd = self !== undefined && state.peers.find((peer) => peer.name === self)?.paused === true;
   return (
     <AlarmsContext.Provider value={alarmsApi}>
       <ReactionsContext.Provider value={reactionsApi}>
-        <PromptsContext.Provider value={promptRack}>
-          <AlarmCenter
-            dnd={dnd}
-            sound={alarmSound}
-            onSound={setAlarmSound}
-            notify={alarmNotify}
-            labelOf={(agent) =>
-              peerLabel(stateRef.current.peers.find((peer) => peer.name === agent)) || agent
-            }
-            onOpenChat={(agent) => navigate({ view: "chat", peer: agent })}
-          />
-          <div className="panel">
-            <PeerList
-              peers={visiblePeers(state.peers, visibility)}
-              selected={openChat}
-              onSelect={(peer) => navigate({ view: "chat", peer })}
-              transportSelected={route.view === "transport"}
-              /* The journal is an admin capability (§17.7, FR-131): a plain user gets no
-           entry at all — the endpoint answers 403 for them anyway. */
-              {...(props.transport && role !== "user"
-                ? { onTransport: () => navigate({ view: "transport" }) }
-                : {})}
-              flat={props.flat}
-              collapsed={props.collapsed}
-              filterPanel={props.agentFilter}
+        <SpeechContext.Provider value={voice.speech}>
+          <PromptsContext.Provider value={promptRack}>
+            <AlarmCenter
+              dnd={dnd}
+              sound={alarmSound}
+              onSound={setAlarmSound}
+              notify={alarmNotify}
+              labelOf={(agent) =>
+                peerLabel(stateRef.current.peers.find((peer) => peer.name === agent)) || agent
+              }
+              onOpenChat={(agent) => navigate({ view: "chat", peer: agent })}
             />
-            {route.view === "transport" ? (
-              <main className="chat-pane">
-                <TransportView
-                  live={transportLive}
-                  liveReactions={transportReactions}
-                  follow={props.follow}
-                  query={props.query}
-                  {...(route.from !== undefined ? { from: route.from } : {})}
-                  {...(route.to !== undefined ? { to: route.to } : {})}
-                  // FR-85: the selection PROJECTS into the URL and round-trips back via
-                  // the route; replace() — filter toggles must not pile up in history
-                  onFilters={(from, to) =>
-                    location.replace(
-                      routeHash({
-                        view: "transport",
-                        ...(from.length > 0 ? { from } : {}),
-                        ...(to.length > 0 ? { to } : {}),
-                      }),
-                    )
-                  }
-                />
-              </main>
-            ) : route.view === "prompts" ? (
-              <main className="chat-pane">
-                <PromptsPage />
-              </main>
-            ) : route.view === "settings" ? (
-              <main className="chat-pane">
-                {/* the checklist gets the FULL list of AGENTS — hidden agents must stay
+            <div className="panel">
+              <PeerList
+                peers={visiblePeers(state.peers, visibility)}
+                selected={openChat}
+                onSelect={(peer) => navigate({ view: "chat", peer })}
+                transportSelected={route.view === "transport"}
+                /* The journal is an admin capability (§17.7, FR-131): a plain user gets no
+           entry at all — the endpoint answers 403 for them anyway. */
+                {...(props.transport && role !== "user"
+                  ? { onTransport: () => navigate({ view: "transport" }) }
+                  : {})}
+                flat={props.flat}
+                collapsed={props.collapsed}
+                filterPanel={props.agentFilter}
+              />
+              {route.view === "transport" ? (
+                <main className="chat-pane">
+                  <TransportView
+                    live={transportLive}
+                    liveReactions={transportReactions}
+                    follow={props.follow}
+                    query={props.query}
+                    {...(route.from !== undefined ? { from: route.from } : {})}
+                    {...(route.to !== undefined ? { to: route.to } : {})}
+                    // FR-85: the selection PROJECTS into the URL and round-trips back via
+                    // the route; replace() — filter toggles must not pile up in history
+                    onFilters={(from, to) =>
+                      location.replace(
+                        routeHash({
+                          view: "transport",
+                          ...(from.length > 0 ? { from } : {}),
+                          ...(to.length > 0 ? { to } : {}),
+                        }),
+                      )
+                    }
+                  />
+                </main>
+              ) : route.view === "prompts" ? (
+                <main className="chat-pane">
+                  <PromptsPage />
+                </main>
+              ) : route.view === "settings" ? (
+                <main className="chat-pane">
+                  {/* the checklist gets the FULL list of AGENTS — hidden agents must stay
               pickable; groups/tags (§15) are not per-agent visibility toggles */}
-                <SettingsView
-                  follow={props.follow}
-                  onFollow={props.onFollow}
-                  theme={props.theme}
-                  onTheme={props.onTheme}
-                  lang={props.lang}
-                  onLang={props.onLang}
-                  transport={props.transport}
-                  onTransport={props.onTransport}
-                  flat={props.flat}
-                  onFlat={props.onFlat}
-                  agentFilter={props.agentFilter}
-                  onAgentFilter={props.onAgentFilter}
-                  prompts={props.prompts}
-                  onPrompts={props.onPrompts}
-                  topics={props.topics}
-                  onTopics={props.onTopics}
-                  showTokens={props.showTokens}
-                  onShowTokens={props.onShowTokens}
-                  tools={props.tools}
-                  onTools={props.onTools}
-                  peers={state.peers.filter(
-                    // local agents only — a federated peer (§18.4) is not a visibility toggle
-                    (peer) => peerKind(peer) === "agent" && peer.server === undefined,
-                  )}
-                  visibility={visibility}
-                  onVisibility={setVisibility}
-                  serverInfo={serverInfo}
-                  alarms={alarmsEnabled}
-                  alarmSound={alarmSound}
-                  onAlarmSound={setAlarmSound}
-                  alarmNotify={alarmNotify}
-                  onAlarmNotify={setAlarmNotify}
-                />
-              </main>
-            ) : openChat !== undefined ? (
-              /* the agent's accent tints the whole pane (FR-73): a soft gradient
+                  <SettingsView
+                    follow={props.follow}
+                    onFollow={props.onFollow}
+                    theme={props.theme}
+                    onTheme={props.onTheme}
+                    lang={props.lang}
+                    onLang={props.onLang}
+                    transport={props.transport}
+                    onTransport={props.onTransport}
+                    flat={props.flat}
+                    onFlat={props.onFlat}
+                    agentFilter={props.agentFilter}
+                    onAgentFilter={props.onAgentFilter}
+                    prompts={props.prompts}
+                    onPrompts={props.onPrompts}
+                    topics={props.topics}
+                    onTopics={props.onTopics}
+                    showTokens={props.showTokens}
+                    onShowTokens={props.onShowTokens}
+                    tools={props.tools}
+                    onTools={props.onTools}
+                    peers={state.peers.filter(
+                      // local agents only — a federated peer (§18.4) is not a visibility toggle
+                      (peer) => peerKind(peer) === "agent" && peer.server === undefined,
+                    )}
+                    visibility={visibility}
+                    onVisibility={setVisibility}
+                    serverInfo={serverInfo}
+                    alarms={alarmsEnabled}
+                    alarmSound={alarmSound}
+                    onAlarmSound={setAlarmSound}
+                    alarmNotify={alarmNotify}
+                    onAlarmNotify={setAlarmNotify}
+                    {...(voiceOffer !== undefined
+                      ? {
+                          voice: {
+                            prefs: voicePrefs,
+                            onPrefs: setVoicePrefs,
+                            lang: voiceLang,
+                            langs: voiceLangs,
+                          },
+                        }
+                      : {})}
+                  />
+                </main>
+              ) : openChat !== undefined ? (
+                /* the agent's accent tints the whole pane (FR-73): a soft gradient
            normally, an animated one while the agent is thinking (busy) */
-              <main
-                className={`chat-pane tinted${openPeer?.status === "busy" ? " thinking" : ""}`}
-                style={
-                  { "--agent-color": agentColor(openChat, openPeer?.color) } as React.CSSProperties
-                }
-              >
-                <ChatView
-                  peer={openPeer}
-                  thread={threadOf(
-                    state,
-                    topicId !== undefined ? topicThreadKey(openChat, topicId) : openChat,
-                  )}
-                  phases={state.phases}
-                  isPeer={(name) => peerSet.current.has(name)}
-                  self={self}
-                  onLoadOlder={() => loadOlder(openChat, topicId)}
-                  {...(topicsActive
-                    ? {
-                        topicControl: (
-                          <TopicPicker
-                            peer={openChat}
-                            list={topicList}
-                            current={topicId}
-                            onOpen={() => refreshTopics(openChat)}
-                            onSelect={(id) => {
-                              setTopicNotice(undefined);
-                              navigate({ view: "chat", peer: openChat, topic: id });
-                            }}
-                          />
-                        ),
-                      }
-                    : {})}
-                  {...(topicNotice !== undefined ? { notice: topicNotice } : {})}
-                  follow={props.follow}
-                  showTokens={props.showTokens}
-                  query={props.query}
-                  anchor={route.view === "chat" ? route.message : undefined}
-                  onReply={setReplyTo}
-                />
-                {openIsBroadcast && (
-                  /* a group/tag can't receive a one-directional broadcast COMMAND on the
+                <main
+                  className={`chat-pane tinted${openPeer?.status === "busy" ? " thinking" : ""}`}
+                  style={
+                    {
+                      "--agent-color": agentColor(openChat, openPeer?.color),
+                    } as React.CSSProperties
+                  }
+                >
+                  <ChatView
+                    peer={openPeer}
+                    thread={threadOf(
+                      state,
+                      topicId !== undefined ? topicThreadKey(openChat, topicId) : openChat,
+                    )}
+                    phases={state.phases}
+                    isPeer={(name) => peerSet.current.has(name)}
+                    self={self}
+                    onLoadOlder={() => loadOlder(openChat, topicId)}
+                    {...(topicsActive
+                      ? {
+                          topicControl: (
+                            <TopicPicker
+                              peer={openChat}
+                              list={topicList}
+                              current={topicId}
+                              onOpen={() => refreshTopics(openChat)}
+                              onSelect={(id) => {
+                                setTopicNotice(undefined);
+                                navigate({ view: "chat", peer: openChat, topic: id });
+                              }}
+                            />
+                          ),
+                        }
+                      : {})}
+                    {...(topicNotice !== undefined ? { notice: topicNotice } : {})}
+                    follow={props.follow}
+                    showTokens={props.showTokens}
+                    query={props.query}
+                    anchor={route.view === "chat" ? route.message : undefined}
+                    onReply={setReplyTo}
+                  />
+                  {openIsBroadcast && (
+                    /* a group/tag can't receive a one-directional broadcast COMMAND on the
                message path — the slash-command fan-out (§15.8, FR-115) runs it on
                the INTERSECTION of the target + any extra selectors, per-agent */
-                  <div className="broadcast-actions">
-                    <button
-                      type="button"
-                      className="cmdfan-launch"
-                      onClick={() => setCommandOpen(true)}
-                    >
-                      {t("⌘ Slash command")}
-                    </button>
-                  </div>
-                )}
-                <Composer
-                  key={openChat}
-                  peer={openChat}
-                  onSend={async (draft) => {
-                    await send(openChat, draft, replyTo?.id, topicId);
-                    setReplyTo(undefined); // the quote belongs to the message that just left
-                  }}
-                  {...(replyTo !== undefined
-                    ? {
-                        replyTo: {
-                          id: replyTo.id,
-                          author: replyTo.from,
-                          preview: quotePreview(replyTo, t),
-                        },
-                        onCancelReply: () => setReplyTo(undefined),
-                      }
-                    : {})}
-                  commands={openHasConsole ? (openPeer?.commands ?? []) : []}
-                  onCommand={(slash) => api.runAgentCommand(openChat, slash)}
-                  /* the pause note (§16.6, FR-120); a group/tag is never paused (§16.1) */
-                  paused={openIsBroadcast ? false : openPeer?.paused === true}
-                  /* …but for a person the same flag is their do-not-disturb (§17.8) */
-                  dnd={chatSurface(openPeer) === "person"}
-                  /* the rack's three composer entries stand or fall together
+                    <div className="broadcast-actions">
+                      <button
+                        type="button"
+                        className="cmdfan-launch"
+                        onClick={() => setCommandOpen(true)}
+                      >
+                        {t("⌘ Slash command")}
+                      </button>
+                    </div>
+                  )}
+                  <Composer
+                    key={openChat}
+                    peer={openChat}
+                    voice={voice.composer}
+                    /* a text corrected by hand in the voice mode is still a dictated one */
+                    onSend={(draft) => sendHere(draft, voice.composer?.mode !== undefined)}
+                    {...(replyTo !== undefined
+                      ? {
+                          replyTo: {
+                            id: replyTo.id,
+                            author: replyTo.from,
+                            preview: quotePreview(replyTo, t),
+                          },
+                          onCancelReply: () => setReplyTo(undefined),
+                        }
+                      : {})}
+                    commands={openHasConsole ? (openPeer?.commands ?? []) : []}
+                    onCommand={(slash) => api.runAgentCommand(openChat, slash)}
+                    /* the pause note (§16.6, FR-120); a group/tag is never paused (§16.1) */
+                    paused={openIsBroadcast ? false : openPeer?.paused === true}
+                    /* …but for a person the same flag is their do-not-disturb (§17.8) */
+                    dnd={chatSurface(openPeer) === "person"}
+                    /* the rack's three composer entries stand or fall together
                    (FR-189): withholding this hides the way to its page, and
                    `rack` hides the two gestures above it */
-                  rack={props.prompts}
-                  {...(props.prompts
-                    ? {
-                        onManagePrompts: () => {
-                          location.hash = routeHash({ view: "prompts" });
-                        },
-                      }
-                    : {})}
-                />
-                {commandOpen && (
-                  <CommandFanout
-                    peers={state.peers}
-                    initialSelector={openChat}
-                    onClose={() => setCommandOpen(false)}
+                    rack={props.prompts}
+                    {...(props.prompts
+                      ? {
+                          onManagePrompts: () => {
+                            location.hash = routeHash({ view: "prompts" });
+                          },
+                        }
+                      : {})}
                   />
-                )}
-              </main>
-            ) : (
-              <main className="chat-pane empty">{t("Select an agent to start chatting")}</main>
-            )}
-          </div>
-        </PromptsContext.Provider>
+                  {commandOpen && (
+                    <CommandFanout
+                      peers={state.peers}
+                      initialSelector={openChat}
+                      onClose={() => setCommandOpen(false)}
+                    />
+                  )}
+                </main>
+              ) : (
+                <main className="chat-pane empty">{t("Select an agent to start chatting")}</main>
+              )}
+            </div>
+          </PromptsContext.Provider>
+        </SpeechContext.Provider>
       </ReactionsContext.Provider>
     </AlarmsContext.Provider>
   );

@@ -14,9 +14,11 @@ import type {
   ReactionCatalog,
   ReactionNotify,
   ReactionView,
+  SpeechView,
   TokenSeries,
   TopicList,
   TopicView,
+  VoiceOffer,
 } from "./types";
 
 /** Client-generated message id — the §10.9 idempotency key for send retries. */
@@ -88,6 +90,8 @@ export async function sessionInfo(): Promise<{
   role?: "admin" | "user";
   title?: string;
   selfChat?: boolean;
+  /** The voice mode (§24.8) — absent ⇒ this server does not offer it. */
+  voice?: VoiceOffer;
 }> {
   return jsonOrThrow<{
     expiresAt?: number;
@@ -95,6 +99,7 @@ export async function sessionInfo(): Promise<{
     role?: "admin" | "user";
     title?: string;
     selfChat?: boolean;
+    voice?: VoiceOffer;
   }>(await fetch("api/session"));
 }
 
@@ -181,6 +186,8 @@ export async function sendMessage(options: {
   replyTo?: string;
   /** The topic the message is filed under (§23.2) — history metadata, not Signal. */
   topicId?: string;
+  /** Dictated in the voice mode (§24.5): the agent is told, the answer is read aloud. */
+  voice?: { readonly lang: string };
 }): Promise<void> {
   await jsonOrThrow(
     await fetch("api/send", {
@@ -189,6 +196,17 @@ export async function sendMessage(options: {
       body: JSON.stringify(options),
     }),
   );
+}
+
+/** Have one agent message read aloud (§24.6.3) — idempotent; a failed one is retried. */
+export async function requestSpeech(peer: string, id: string, lang: string): Promise<SpeechView> {
+  const path = `api/history/${encodeURIComponent(peer)}/messages/${encodeURIComponent(id)}/speech`;
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ lang }),
+  });
+  return (await jsonOrThrow<{ speech: SpeechView }>(response)).speech;
 }
 
 export async function uploadBlob(file: File): Promise<BlobMeta> {

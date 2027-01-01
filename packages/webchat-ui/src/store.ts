@@ -8,6 +8,7 @@ import type {
   PanelEvent,
   PeerInfo,
   ReactionView,
+  SpeechView,
   TopicList,
 } from "./types";
 
@@ -32,6 +33,8 @@ export interface PanelState {
    * record as its pair thread does (§17.7), so one entry serves both views.
    */
   readonly reactions: Readonly<Record<string, readonly ReactionView[]>>;
+  /** Speech by MESSAGE id (§24.6.3, FR-225) — a flat map for the same reasons. */
+  readonly speech: Readonly<Record<string, SpeechView>>;
   /** Topic trees of agent chats by peer (§23.3) — the GET/push snapshot. */
   readonly topics: Readonly<Record<string, TopicList>>;
   /**
@@ -46,6 +49,7 @@ export const initialState: PanelState = {
   threads: {},
   phases: {},
   reactions: {},
+  speech: {},
   topics: {},
 };
 
@@ -113,21 +117,29 @@ export function applyHistoryPage(
     records: readonly ChatRecord[];
     nextBefore?: string;
     reactions?: Readonly<Record<string, readonly ReactionView[]>>;
+    speech?: Readonly<Record<string, SpeechView>>;
   },
 ): PanelState {
   const thread = threadOf(state, peer);
   const known = new Set(thread.records.map((record) => record.id));
   const fresh = page.records.filter((record) => !known.has(record.id));
-  const next = withThread(state, peer, {
+  const paged = withThread(state, peer, {
     records: [...fresh, ...thread.records],
     loaded: true,
     ...(page.nextBefore !== undefined ? { nextBefore: page.nextBefore } : {}),
   });
+  const next =
+    page.speech === undefined ? paged : { ...paged, speech: { ...paged.speech, ...page.speech } };
   // The page carries the reactions of ITS records (§19.5); ids outside it keep
   // whatever they had (an older page never invalidates a newer badge).
   if (page.reactions === undefined) return next;
   return { ...next, reactions: { ...next.reactions, ...page.reactions } };
 }
+
+export const applySpeech = (state: PanelState, id: string, speech: SpeechView): PanelState => ({
+  ...state,
+  speech: { ...state.speech, [id]: speech },
+});
 
 export function applyPeers(
   state: PanelState,
@@ -214,8 +226,12 @@ function withoutRecords(
     threads[key] = { ...thread, records: thread.records.filter((record) => !ids.has(record.id)) };
   }
   const reactions = { ...state.reactions };
-  for (const id of ids) delete reactions[id];
-  return { ...state, threads, reactions };
+  const speech = { ...state.speech };
+  for (const id of ids) {
+    delete reactions[id];
+    delete speech[id];
+  }
+  return { ...state, threads, reactions, speech };
 }
 
 /**
@@ -319,6 +335,8 @@ export function applyEvent(
       // Live badge update (§19.5): every tab of this user, including the one that
       // placed it — one mechanism, no local guesswork (the FR-84 clear-push rule).
       return applyReactions(state, event.messageId, event.reactions);
+    case "speech":
+      return applySpeech(state, event.id, event.speech);
     case "topics-changed":
       return applyTopicList(state, event.peer, {
         topics: event.topics,
@@ -346,10 +364,15 @@ export function applyEvent(
       });
       // The sidecar went with the log (§19.4) — drop the badges of those records too.
       const reactions = { ...next.reactions };
-      for (const record of cleared) delete reactions[record.id];
+      const speech = { ...next.speech };
+      for (const record of cleared) {
+        delete reactions[record.id];
+        delete speech[record.id];
+      }
       return {
         ...next,
         reactions,
+        speech,
         peers: next.peers.map((info) => (info.name === event.peer ? { ...info, unread: 0 } : info)),
       };
     }

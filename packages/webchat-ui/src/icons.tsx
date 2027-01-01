@@ -93,6 +93,32 @@ export const IconPlay = (props: IconProps): React.JSX.Element => (
   </Icon>
 );
 
+/** Stop what is being heard (§24.7) — the player's square. */
+export const IconStop = (props: IconProps): React.JSX.Element => (
+  <Icon {...props}>
+    <rect x="6" y="6" width="12" height="12" rx="2" />
+  </Icon>
+);
+
+/** The composer's own send arrow (T102), for the voice line (§24.3). */
+export const IconArrowUp = (props: IconProps): React.JSX.Element => (
+  <Icon {...props}>
+    <path d="M12 19V5" />
+    <path d="m5 12 7-7 7 7" />
+  </Icon>
+);
+
+/** The voice mode (§24.3) — a voice as a sound wave, unlike the voice note's mic. */
+export const IconVoice = (props: IconProps): React.JSX.Element => (
+  <Icon {...props}>
+    <path d="M4 10v4" />
+    <path d="M8 6v12" />
+    <path d="M12 3v18" />
+    <path d="M16 7v10" />
+    <path d="M20 10v4" />
+  </Icon>
+);
+
 /** Reload the agent (FR-65) — a clockwise rotation arrow. */
 export const IconRotate = (props: IconProps): React.JSX.Element => (
   <Icon {...props}>

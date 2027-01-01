@@ -15,10 +15,12 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { SpeechButton } from "./SpeechButton";
 import { fetchReactionCatalog, placeReaction, removeReaction } from "./api";
 import { useT } from "./i18n-context";
 import { IconReaction, IconReply } from "./icons";
 import { useReactions } from "./reactions-context";
+import { useSpeech } from "./speech-context";
 import { TimeStamp } from "./timestamp";
 import type { ReactionCatalog, ReactionNotify, ReactionView } from "./types";
 
@@ -70,9 +72,13 @@ export function ReactionBar(props: {
    * §15.6 has no single envelope to answer).
    */
   onReply?: (() => void) | undefined;
+  /** An agent's text: offer to read it aloud (§24.7), when this server can. */
+  speakable?: boolean | undefined;
 }): React.JSX.Element | null {
   const t = useT();
   const api = useReactions();
+  const offered = useSpeech();
+  const speech = props.speakable === true ? offered : undefined;
   const reactions = api.reactionsOf(props.messageId);
   const [picking, setPicking] = useState(false);
   const [open, setOpen] = useState<string | null>(null); // key whose popup is open
@@ -82,7 +88,14 @@ export function ReactionBar(props: {
   // The row exists for whatever it can offer: badges, the picker trigger, or the
   // reply button alone — a stand with no reaction catalog (§19.2) must not lose
   // the ability to answer a message.
-  if (!api.enabled && reactions.length === 0 && props.onReply === undefined) return null;
+  if (
+    !api.enabled &&
+    reactions.length === 0 &&
+    props.onReply === undefined &&
+    speech === undefined
+  ) {
+    return null;
+  }
 
   const act = async (key: string, remove: boolean): Promise<void> => {
     setFailed(null);
@@ -133,6 +146,9 @@ export function ReactionBar(props: {
         >
           <IconReply size={13} />
         </button>
+      )}
+      {speech !== undefined && (
+        <SpeechButton speech={speech} peer={props.peer} messageId={props.messageId} />
       )}
       {failed !== null && <span className="reaction-error">{failed}</span>}
       {picking && (

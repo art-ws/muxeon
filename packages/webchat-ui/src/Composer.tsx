@@ -13,10 +13,11 @@
 // page and coming back restores the composer; a successful send clears the text
 // AND collapses the full screen back to the resting pill (T276).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { CameraDialog } from "./Camera";
 import { PromptRackItems, SavePromptDialog } from "./PromptRack";
+import { VoiceLine } from "./VoiceLine";
 import { blobUrl, uploadBlob } from "./api";
 import {
   type Attachment,
@@ -29,7 +30,13 @@ import {
 } from "./draft";
 import { loadDraft, saveDraft } from "./draft-store";
 import { useT } from "./i18n-context";
-import { IconCamera, IconCollapse, IconExpand, IconPaperclip, IconReply } from "./icons";
+import { IconCamera, IconCollapse, IconExpand, IconPaperclip, IconReply, IconVoice } from "./icons";
+import { Observable } from "./observable";
+import type { ComposerVoice } from "./use-voice";
+import type { VoiceView } from "./voice-mode";
+
+/** What is watched while there is no voice mode: nothing ever changes here. */
+const VOICE_OFF = new Observable<VoiceView | undefined>(undefined);
 
 export interface Draft {
   readonly text: string;
@@ -72,6 +79,8 @@ export function Composer(props: {
    * rack carries a menu without it. The shelves themselves are untouched.
    */
   rack?: boolean;
+  /** The voice mode of this chat (§24.3, FR-218); absent ⇒ not offered, no button. */
+  voice?: ComposerVoice | undefined;
 }): React.JSX.Element {
   const t = useT();
   const paused = props.paused === true;
@@ -145,6 +154,21 @@ export function Composer(props: {
     area?.setSelectionRange(text.length, text.length);
   }, [caretToEnd]);
 
+  // The voice mode (§24.3): while it is on, its line stands where the field was — except
+  // when a text is being corrected by hand, and then this is the ordinary composer. Only
+  // "editing, and why" is watched: the live text must not re-render all of this.
+  const voice = props.voice;
+  const voiceView: Observable<VoiceView | undefined> = voice?.mode?.view ?? VOICE_OFF;
+  const voiceEdit = useSyncExternalStore(
+    voiceView.subscribe,
+    () => editingOf(voiceView.get()),
+    () => editingOf(voiceView.get()),
+  );
+  const voiceLine = voice?.mode !== undefined && voiceEdit === undefined;
+  const insertRef = useRef<(text: string) => void>(() => undefined);
+  const bindVoice = voice?.bind;
+  useEffect(() => bindVoice?.((spoken) => insertRef.current(spoken)), [bindVoice]);
+
   const closeMenu = (): void => {
     setMenuOpen(false);
     setCommandsOpen(false);
@@ -187,6 +211,9 @@ export function Composer(props: {
     setText((current) => appendPrompt(current, prompt));
     setCaretToEnd((count) => count + 1);
   };
+  insertRef.current = (spoken) => {
+    if (spoken !== "") insertPrompt(spoken);
+  };
 
   const attach = async (files: Iterable<File>): Promise<void> => {
     setError(undefined);
@@ -218,6 +245,7 @@ export function Composer(props: {
       // asked for. A FAILED send stays expanded on purpose: the text is still
       // in the field and the error is above it.
       setExpanded(false);
+      voice?.mode?.resume(); // a corrected text has left — the voice line comes back
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "send failed");
     } finally {
@@ -270,7 +298,7 @@ export function Composer(props: {
         void attach(event.dataTransfer.files);
       }}
     >
-      {showCorner && (
+      {showCorner && !voiceLine && (
         <button
           type="button"
           className="composer-expand"
@@ -356,7 +384,10 @@ export function Composer(props: {
           )}
         </div>
       )}
-      <div className="composer-shell">
+      {voiceLine && voice?.mode !== undefined && (
+        <VoiceLine mode={voice.mode} level={voice.level} onClose={voice.stop} />
+      )}
+      <div className="composer-shell" hidden={voiceLine}>
         <input
           ref={fileInputRef}
           type="file"
@@ -526,6 +557,21 @@ export function Composer(props: {
           }}
         />
         <MicButton onCaptured={(file) => void attach([file])} onError={setError} />
+        {voice !== undefined && (
+          <button
+            type="button"
+            className="icon-button"
+            title={t(voice.mode === undefined ? "Voice mode" : "Back to voice mode")}
+            aria-label={t(voice.mode === undefined ? "Voice mode" : "Back to voice mode")}
+            onClick={() => {
+              setExpanded(false);
+              if (voice.mode === undefined) voice.start();
+              else voice.mode.resume();
+            }}
+          >
+            <IconVoice size={18} />
+          </button>
+        )}
         <button
           type="button"
           className="send-button"
@@ -565,6 +611,7 @@ export function Composer(props: {
           )}
         </p>
       )}
+      {voiceEdit !== undefined && voiceEdit !== "" && <p className="error">{voiceEdit}</p>}
       {error !== undefined && <p className="error">{error}</p>}
       {/* Both popups PORTAL to the body (T224). They cover the viewport with a
           position:fixed overlay, and the composer's frosted glass makes the card
@@ -594,6 +641,10 @@ export function Composer(props: {
     </footer>
   );
 }
+
+/** Undefined ⇒ not correcting; otherwise why the text came back ("" — nobody refused it). */
+const editingOf = (view: VoiceView | undefined): string | undefined =>
+  view?.kind === "editing" ? (view.error ?? "") : undefined;
 
 // One-button voice note (§12.5): tap to record, tap to stop → audio/webm file.
 function MicButton(props: {
