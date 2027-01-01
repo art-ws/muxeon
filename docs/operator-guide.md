@@ -1431,11 +1431,13 @@ a pause — with a visible countdown — it is sent. Or finish with the word "se
 - The sentence being read is highlighted in the message, and a long answer scrolls along
   until you scroll it yourself. Your browser works the timing out from the sound, so it
   needs the recognizer's files: they are there once the voice mode has been on.
-- Leaving the chat, signing out or reloading the page switches the mode off.
+- Leaving the chat, signing out or reloading the page switches the mode off. So does
+  half a minute in which nobody says a word; the line counts the last ten seconds down.
+  The time an agent works on its answer, or reads it to you, does not count.
 
 All preferences are in Settings → Voice: speech language, when to send, the length of
-the pause, the send word, whether to attach the recording (off by default) and whether
-to highlight what is read (on by default). Speech
+the pause, the send word, the silence that switches the mode off, whether to attach the
+recording (off by default) and whether to highlight what is read (on by default). Speech
 is recognized **in your browser**; the sound leaves it only if you switch that on.
 
 **Setting it up.** Two things are needed; without either there is no button at all.

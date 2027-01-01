@@ -896,6 +896,10 @@ function Panel(props: {
     lang: voiceLang,
     prefs: voicePrefs,
     peer: openPeer !== undefined && chatSurface(openPeer) === "agent" ? openChat : undefined,
+    // An agent that is being brought up for a message is still "down" — its queue tells.
+    working:
+      openPeer !== undefined &&
+      (openPeer.status === "busy" || (openPeer.queueDepth > 0 && openPeer.paused !== true)),
     context: () =>
       [
         ...(voiceOffer?.vocabulary ?? []),

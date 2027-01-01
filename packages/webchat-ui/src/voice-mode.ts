@@ -32,6 +32,8 @@ export type VoiceView =
       readonly final: string;
       readonly tentative: string;
       readonly muted: boolean;
+      /** Seconds until the silence switches the mode off; only when that is near. */
+      readonly offIn?: number;
       /** 0…1 of the way to sending; absent while the person goes on speaking. */
       readonly countdown?: number;
     }
@@ -63,9 +65,20 @@ export interface VoiceModeOptions {
   send(text: string, audio: Float32Array | undefined): Promise<string | undefined>;
   /** Hand a text over to the ordinary composer. */
   toComposer(text: string): void;
+  /** Switching off by itself when nobody talks (§24.3); absent ⇒ never. */
+  readonly silence?: {
+    /** So long without a recognized word, ms. */
+    readonly after: number;
+    /** The agent is at work on something: an answer may come, and it is to be heard. */
+    awaiting(): boolean;
+    off(): void;
+  };
   /** Silence kept after an answer, ms — the room and the loudspeakers have to settle. */
   readonly settle?: number;
 }
+
+/** The end of the silence is announced this long before, ms. */
+const WARNING_MS = 10_000;
 
 export class VoiceMode {
   readonly view = new Observable<VoiceView>({ kind: "loading" });
@@ -82,12 +95,21 @@ export class VoiceMode {
   /** Messages leave in the order they were said. */
   #sent: Promise<void> = Promise.resolve();
   #settling: ReturnType<typeof setTimeout> | undefined;
+  readonly #watching: ReturnType<typeof setInterval> | undefined;
+  /** Since when nobody has said anything. */
+  #quietSince = Date.now();
+  #offIn: number | undefined;
   #closed = false;
 
   constructor(options: VoiceModeOptions) {
     this.#options = options;
     this.#utterance = new Utterance(options.rules);
     this.#leaveSpeaker = options.speaker.state.subscribe(() => this.#onSpeaker());
+    const { silence } = options;
+    if (silence !== undefined) {
+      const every = Math.min(1000, silence.after / 10);
+      this.#watching = setInterval(() => this.#watch(silence), every);
+    }
     void this.#open();
   }
 
@@ -97,6 +119,7 @@ export class VoiceMode {
     const words = this.#words();
     this.#closed = true;
     clearTimeout(this.#settling);
+    clearInterval(this.#watching);
     this.#leaveSpeaker();
     this.#options.speaker.hold(false);
     this.#options.speaker.stop();
@@ -139,11 +162,37 @@ export class VoiceMode {
   mute(): void {
     if (this.view.get().kind !== "listening") return;
     this.#muted = !this.#muted;
+    this.#stir();
     this.#ears?.pause(this.#muted);
     this.#show();
   }
 
   // --- internals -------------------------------------------------------------
+
+  /**
+   * Silence counts only while the line listens and nothing is expected: not while an
+   * answer is heard or on its way, a message is leaving, or a text is corrected by hand.
+   */
+  #watch({ after, awaiting, off }: NonNullable<VoiceModeOptions["silence"]>): void {
+    const { waiting } = this.#options.speaker.state.get();
+    if (this.view.get().kind !== "listening" || waiting.length > 0 || awaiting()) this.#stir();
+    const left = this.#quietSince + after - Date.now();
+    if (left <= 0) {
+      off();
+      return;
+    }
+    const offIn = left <= WARNING_MS ? Math.ceil(left / 1000) : undefined;
+    if (offIn === this.#offIn) return;
+    this.#offIn = offIn;
+    const view = this.view.get();
+    if (view.kind === "listening") this.#show(view.countdown);
+  }
+
+  /** Something happened: the silence begins anew. */
+  #stir(): void {
+    this.#quietSince = Date.now();
+    this.#offIn = undefined;
+  }
 
   async #open(): Promise<void> {
     this.view.set({ kind: "loading" });
@@ -191,7 +240,9 @@ export class VoiceMode {
 
   #heard(turn: number, events: readonly VoiceEvent[], now: number): void {
     if (this.#closed || turn !== this.#turn) return;
+    const before = this.#words();
     this.#utterance.hear(events, now);
+    if (this.#words() !== before) this.#stir();
     if (this.view.get().kind === "speaking") return; // the last of it; goes on after the answer
     const verdict = this.#utterance.verdict;
     if (verdict.kind === "send") {
@@ -300,6 +351,7 @@ export class VoiceMode {
       final,
       tentative,
       muted: this.#muted,
+      ...(this.#offIn !== undefined ? { offIn: this.#offIn } : {}),
       ...(countdown !== undefined ? { countdown } : {}),
     };
     if (JSON.stringify(next) !== JSON.stringify(this.view.get())) this.view.set(next);

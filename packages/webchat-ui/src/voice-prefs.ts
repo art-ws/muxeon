@@ -15,6 +15,8 @@ export interface VoicePrefs {
   readonly word?: string;
   /** Attach the recording to the message. */
   readonly attach: boolean;
+  /** Seconds without a word that switch the mode off; 0 ⇒ it stays on (§24.3). */
+  readonly silence: number;
   /** Mark the sentence being read aloud (§24.7). */
   readonly highlight: boolean;
 }
@@ -23,10 +25,13 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
   mode: "both",
   pause: 2.5,
   attach: false,
+  silence: 30,
   highlight: true,
 };
 export const PAUSE_MIN = 1;
 export const PAUSE_MAX = 10;
+/** All longer than the longest pause that sends: a message is never cut off by this. */
+export const SILENCES: readonly number[] = [30, 60, 120, 300, 0];
 
 const MODES: readonly VoiceSendMode[] = ["both", "pause", "word"];
 const SEND_WORDS: Readonly<Record<string, string>> = { ru: "отправить", uk: "надіслати" };
@@ -75,7 +80,7 @@ export function saveVoicePrefs(prefs: VoicePrefs, storage: PrefStorage = localSt
 
 function normalize(value: unknown): VoicePrefs {
   if (typeof value !== "object" || value === null) return DEFAULT_VOICE_PREFS;
-  const { lang, mode, pause, word, attach, highlight } = value as Record<string, unknown>;
+  const { lang, mode, pause, word, attach, silence, highlight } = value as Record<string, unknown>;
   return {
     ...(typeof lang === "string" ? { lang } : {}),
     mode: MODES.find((known) => known === mode) ?? DEFAULT_VOICE_PREFS.mode,
@@ -85,6 +90,7 @@ function normalize(value: unknown): VoicePrefs {
         : DEFAULT_VOICE_PREFS.pause,
     ...(typeof word === "string" && word.trim() !== "" ? { word } : {}),
     attach: attach === true,
+    silence: SILENCES.find((known) => known === silence) ?? DEFAULT_VOICE_PREFS.silence,
     highlight: highlight !== false,
   };
 }

@@ -75,6 +75,8 @@ export function VoiceLine(props: {
   }, [listening?.final, listening?.tentative]);
 
   const status = t(statusOf(view));
+  const ending =
+    listening?.offIn !== undefined ? ` · ${t("turning off in")} ${listening.offIn} ${t("s")}` : "";
   const percent =
     view.kind === "loading" && view.progress !== undefined
       ? ` ${Math.round(view.progress * 100)}%`
@@ -109,7 +111,7 @@ export function VoiceLine(props: {
           </button>
         ) : (
           <span className="voice-text voice-status">
-            {view.kind === "sending" ? view.text : `${status}${percent}`}
+            {view.kind === "sending" ? view.text : `${status}${percent}${ending}`}
           </span>
         )}
         {/* the state for a screen reader — the words themselves would only chatter */}

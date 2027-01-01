@@ -358,3 +358,53 @@ describe("the voice mode", () => {
     expect(closed).toBe(true);
   });
 });
+
+describe("switching off after silence", () => {
+  const start = async (after: number, awaiting = () => false) => {
+    let off = 0;
+    const silence = { after, awaiting, off: () => ++off && line.mode.close() };
+    const line = await startMode({ silence }, { a: ready("a") });
+    return { ...line, off: () => off };
+  };
+
+  test("nobody speaks: off once, the microphone is freed", async () => {
+    const line = await start(60);
+    await tick(30);
+    expect(line.off()).toBe(0);
+    expect(line.mode.view.get()).toMatchObject({ kind: "listening", offIn: 1 }); // announced
+    await tick(80);
+    expect(line.off()).toBe(1);
+    expect(line.log).toContain("close");
+  });
+
+  test("words start it anew; sound without words does not", async () => {
+    const line = await start(100);
+    await tick(70);
+    line.hear(1, { type: "commit", words: [{ text: "Так", start: 0.5, end: 1 }] });
+    await tick(60);
+    expect(line.off()).toBe(0);
+    line.hear(2);
+    await tick(70);
+    expect(line.off()).toBe(1);
+    expect(line.composer).toEqual(["Так."]); // said and not sent: not lost
+  });
+
+  test("while the agent works, its answer is heard or a text is corrected, it waits", async () => {
+    let busy = true;
+    const line = await start(60, () => busy);
+    await tick(120);
+    busy = false;
+    line.speaker.add("dev", "a", "ru");
+    await tick(120);
+    expect(line.mode.view.get().kind).toBe("speaking");
+    line.end();
+    await tick(20);
+    line.hear(1, { type: "commit", words: [{ text: "Стой", start: 0.5, end: 1 }] });
+    line.mode.edit();
+    await tick(120);
+    expect(line.off()).toBe(0);
+    line.mode.resume();
+    await tick(120);
+    expect(line.off()).toBe(1);
+  });
+});

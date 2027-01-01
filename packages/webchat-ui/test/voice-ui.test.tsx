@@ -16,6 +16,8 @@ import type { ComposerVoice } from "../src/use-voice";
 import type { VoiceMode, VoiceView } from "../src/voice-mode";
 import {
   DEFAULT_VOICE_PREFS,
+  PAUSE_MAX,
+  SILENCES,
   type VoicePrefs,
   loadVoicePrefs,
   rulesOf,
@@ -242,6 +244,14 @@ describe("the Voice block of the settings", () => {
     expect(html).toMatch(/русский/i);
   });
 
+  test("the silence that switches the mode off: half a minute unless chosen otherwise", () => {
+    expect(DEFAULT_VOICE_PREFS.silence).toBe(30);
+    expect(settings(DEFAULT_VOICE_PREFS)).toContain('<option value="30" selected="">30 s</option>');
+    expect(settings({ ...DEFAULT_VOICE_PREFS, silence: 0 })).toContain('selected="">never<');
+    // never shorter than a pause that is still to send the message — twice the longest
+    expect(Math.min(...SILENCES.filter((s) => s > 0))).toBeGreaterThan(2 * PAUSE_MAX);
+  });
+
   test("what does not apply is not shown", () => {
     expect(settings({ ...DEFAULT_VOICE_PREFS, mode: "word" })).not.toContain("Silence that ends");
     expect(settings({ ...DEFAULT_VOICE_PREFS, mode: "pause" })).not.toContain("Send word");
@@ -268,6 +278,7 @@ describe("voice preferences", () => {
       pause: 4,
       word: "over",
       attach: true,
+      silence: 0,
       highlight: false,
     };
     saveVoicePrefs(mine, box);

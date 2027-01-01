@@ -19,7 +19,7 @@ import type { Theme } from "./theme";
 import { TOOLS, type ToolId, type ToolScope, toggleTool } from "./tools";
 import type { PeerInfo } from "./types";
 import { type Visibility, setMode, toggleAgent } from "./visibility";
-import { PAUSE_MAX, PAUSE_MIN, type VoicePrefs, defaultSendWord } from "./voice-prefs";
+import { PAUSE_MAX, PAUSE_MIN, SILENCES, type VoicePrefs, defaultSendWord } from "./voice-prefs";
 import type { VoiceSendMode } from "./voice-utterance";
 
 export function SettingsView(props: {
@@ -396,6 +396,27 @@ function VoiceSettings(props: VoiceSettingsProps & { panelLang: Lang }): React.J
           />
         </SettingField>
       )}
+      <SettingField
+        label={t("Turn off after silence")}
+        hint={t("When nobody says anything for so long; waiting for an answer does not count")}
+      >
+        <select
+          className="settings-select"
+          aria-label={t("Turn off after silence")}
+          value={prefs.silence}
+          onChange={(event) => onPrefs({ ...prefs, silence: Number(event.target.value) })}
+        >
+          {SILENCES.map((seconds) => (
+            <option key={seconds} value={seconds}>
+              {seconds === 0
+                ? t("never")
+                : seconds < 60
+                  ? `${seconds} ${t("s")}`
+                  : `${seconds / 60} ${t("min")}`}
+            </option>
+          ))}
+        </select>
+      </SettingField>
       <SettingSwitch
         label={t("Attach the recording")}
         hint={t("Send the sound of each dictated message along with its text")}

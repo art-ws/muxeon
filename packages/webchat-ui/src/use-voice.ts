@@ -39,6 +39,8 @@ export function useVoice(options: {
   prefs: VoicePrefs;
   /** The open agent chat; undefined ⇒ the mode cannot be on. */
   peer: string | undefined;
+  /** The agent of the open chat is at work: an answer may be on its way. */
+  working: boolean;
   /** Words the recognizer should expect (§24.4), the likelier first. */
   context: () => string;
   onSend: (draft: Draft) => Promise<void>;
@@ -91,6 +93,15 @@ export function useVoice(options: {
     const mode = new VoiceMode({
       speaker,
       rules: rulesOf(prefs, lang),
+      ...(prefs.silence > 0
+        ? {
+            silence: {
+              after: prefs.silence * 1000,
+              awaiting: () => latest.current.working,
+              off: stop,
+            },
+          }
+        : {}),
       openEars: (listener) =>
         oneTab(
           () => listener.lost(new VoiceError("taken")),
