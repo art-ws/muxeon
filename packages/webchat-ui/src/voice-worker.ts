@@ -2,7 +2,7 @@
 // of arithmetic never touches the panel's own. Files come in as bytes — the panel
 // downloads and caches them; audio comes in as 40 ms pieces; nothing leaves the browser.
 
-import { VoiceEngine } from "./voice-engine";
+import { VoiceEngine, type VoiceWord } from "./voice-engine";
 import { type Heard, VoiceRecognizer } from "./voice-recognizer";
 
 export type ToWorker =
@@ -18,13 +18,17 @@ export type ToWorker =
     }
   | { readonly type: "start"; readonly turn: number }
   | { readonly type: "audio"; readonly pcm: Float32Array }
-  | { readonly type: "refine"; readonly from: number; readonly until: number };
+  | { readonly type: "refine"; readonly from: number; readonly until: number }
+  /** When each word of a finished recording is said (§24.7) — no utterance involved. */
+  | { readonly type: "times"; readonly pcm: Float32Array };
 
 export type FromWorker =
   | { readonly type: "ready" }
   /** `turn` names the utterance: what is still on its way from the last one is stale. */
   | ({ readonly type: "heard"; readonly turn: number } & Heard)
   | { readonly type: "refined"; readonly words: string; readonly audio: Float32Array }
+  /** The words so far: a long recording answers several times. */
+  | { readonly type: "times"; readonly words: readonly VoiceWord[] }
   | { readonly type: "error"; readonly during: ToWorker["type"]; readonly message: string };
 
 // The worker's own global is not the DOM's `window`.
@@ -33,6 +37,7 @@ const scope = self as unknown as {
   postMessage(message: FromWorker, transfer?: Transferable[]): void;
 };
 
+let engine: VoiceEngine | undefined;
 let recognizer: VoiceRecognizer | undefined;
 let turn = 0;
 
@@ -46,7 +51,7 @@ async function handle(message: ToWorker): Promise<void> {
     case "load": {
       const wasm = WebAssembly.validate(message.relaxed) ? message.relaxed : message.plain;
       const [vad, model] = await Promise.all([gunzip(message.vad), gunzip(message.model)]);
-      const engine = await VoiceEngine.load(wasm, vad, model, message.lang);
+      engine = await VoiceEngine.load(wasm, vad, model, message.lang);
       engine.setContext(message.context);
       recognizer = new VoiceRecognizer(engine);
       scope.postMessage({ type: "ready" });
@@ -66,6 +71,9 @@ async function handle(message: ToWorker): Promise<void> {
         const { words, audio } = recognizer.refine(message.from, message.until);
         scope.postMessage({ type: "refined", words, audio }, [audio.buffer]);
       }
+      return;
+    case "times":
+      engine?.refine(message.pcm, (words) => scope.postMessage({ type: "times", words }));
   }
 }
 

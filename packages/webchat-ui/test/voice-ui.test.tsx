@@ -229,7 +229,13 @@ describe("the Voice block of the settings", () => {
     expect(settings()).not.toContain("<h2>Voice</h2>");
     const html = settings(DEFAULT_VOICE_PREFS);
     expect(count(html, "<h2>Voice</h2>")).toBe(1);
-    for (const label of ["Speech language", "Pause", "Send word", "Attach the recording"]) {
+    for (const label of [
+      "Speech language",
+      "Pause",
+      "Send word",
+      "Attach the recording",
+      "Highlight",
+    ]) {
       expect(html).toContain(label);
     }
     expect(html).toContain('placeholder="отправить"');
@@ -256,7 +262,14 @@ describe("voice preferences", () => {
   test("round-trip; junk falls back field by field", () => {
     const box = storage();
     expect(loadVoicePrefs(box)).toEqual(DEFAULT_VOICE_PREFS);
-    const mine: VoicePrefs = { lang: "en", mode: "word", pause: 4, word: "over", attach: true };
+    const mine: VoicePrefs = {
+      lang: "en",
+      mode: "word",
+      pause: 4,
+      word: "over",
+      attach: true,
+      highlight: false,
+    };
     saveVoicePrefs(mine, box);
     expect(loadVoicePrefs(box)).toEqual(mine);
     expect(loadVoicePrefs(storage("{oops"))).toEqual(DEFAULT_VOICE_PREFS);

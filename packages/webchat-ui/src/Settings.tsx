@@ -402,6 +402,12 @@ function VoiceSettings(props: VoiceSettingsProps & { panelLang: Lang }): React.J
         checked={prefs.attach}
         onChange={(attach) => onPrefs({ ...prefs, attach })}
       />
+      <SettingSwitch
+        label={t("Highlight what is read")}
+        hint={t("Mark the sentence being read aloud and keep it in view")}
+        checked={prefs.highlight}
+        onChange={(highlight) => onPrefs({ ...prefs, highlight })}
+      />
     </section>
   );
 }

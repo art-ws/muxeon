@@ -11,6 +11,7 @@ import { type Attachment, addAttachment, appendPrompt, captureName } from "./dra
 import { loadDraft, saveDraft } from "./draft-store";
 import { useT } from "./i18n-context";
 import { Observable } from "./observable";
+import { readAlong } from "./reader";
 import { Speaker } from "./speaker";
 import type { SpeechApi } from "./speech-context";
 import type { ChatRecord, SpeechView, VoiceOffer } from "./types";
@@ -66,6 +67,13 @@ export function useVoice(options: {
       }),
     [sound],
   );
+  // Read late, like everything here: the preference applies from the next answer on.
+  sound.onStart = (playback) => {
+    const { offer, prefs, lang } = latest.current;
+    const { playing } = speaker.state.get();
+    if (!prefs.highlight || offer === undefined || playing === undefined) return () => undefined;
+    return readAlong(playing, playback, offer, lang);
+  };
   const [running, setRunning] = useState<{ peer: string; mode: VoiceMode } | undefined>(undefined);
   const runningRef = useRef(running);
   runningRef.current = running;

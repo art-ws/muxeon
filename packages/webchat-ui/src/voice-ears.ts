@@ -2,12 +2,10 @@
 // Everything here talks to an API with a policy attached; the behaviour lives in
 // voice-mode.ts.
 
-import type { VoiceFile, VoiceOffer } from "./types";
-import { loadVoiceFiles } from "./voice-files";
+import type { VoiceOffer } from "./types";
 import { type Ears, VoiceError, type VoiceModeOptions, type VoiceProblem } from "./voice-mode";
-import type { FromWorker, ToWorker } from "./voice-worker";
-
-const assetUrl = (file: string): URL => new URL(`assets/${file}`, document.baseURI);
+import { assetUrl, filesFor, openVoiceThread, post } from "./voice-thread";
+import type { FromWorker } from "./voice-worker";
 
 export interface EarsOptions {
   /** Made (and resumed) in the click that switches the mode on, or the browser mutes it. */
@@ -24,8 +22,8 @@ export async function openEars(
   options: EarsOptions,
   listener: Parameters<VoiceModeOptions["openEars"]>[0],
 ): Promise<Ears> {
-  const model = options.offer.models.find((known) => known.languages.includes(options.lang));
-  if (model === undefined) throw new VoiceError("files");
+  const files = filesFor(options.offer, options.lang);
+  if (files === undefined) throw new VoiceError("files");
   // Permission first: nobody downloads 36 MB for a microphone they then refuse.
   const stream = await openMicrophone();
   const closing: (() => void)[] = [
@@ -37,7 +35,7 @@ export async function openEars(
     for (const step of closing.splice(0)) step();
   };
   try {
-    const worker = await openWorker(options, model, listener.progress);
+    const worker = await openVoiceThread(files, options.lang, options.context, listener.progress);
     closing.push(() => worker.terminate());
     const capture = await openCapture(options.audio, stream);
     closing.push(() => capture.close());
@@ -95,41 +93,6 @@ async function openMicrophone(): Promise<MediaStream> {
   }
 }
 
-async function openWorker(
-  options: EarsOptions,
-  model: VoiceFile,
-  progress: (part: number) => void,
-): Promise<Worker> {
-  const { offer, lang, context } = options;
-  const files = await loadVoiceFiles(
-    [offer.relaxed, offer.plain, offer.vad, model],
-    progress,
-  ).catch((error) => {
-    throw new VoiceError("files", String(error));
-  });
-  const [relaxed, plain, vad, speech] = files as [
-    ArrayBuffer,
-    ArrayBuffer,
-    ArrayBuffer,
-    ArrayBuffer,
-  ];
-  const worker = new Worker(assetUrl("voice-worker.js"), { type: "module" });
-  try {
-    await new Promise<void>((resolve, reject) => {
-      worker.onerror = () => reject(new VoiceError("engine"));
-      worker.onmessage = ({ data }: MessageEvent<FromWorker>) =>
-        data.type === "ready"
-          ? resolve()
-          : reject(new VoiceError("engine", data.type === "error" ? data.message : data.type));
-      post(worker, { type: "load", relaxed, plain, vad, model: speech, lang, context }, files);
-    });
-    return worker;
-  } catch (error) {
-    worker.terminate();
-    throw error;
-  }
-}
-
 interface Capture {
   onPiece: (pcm: Float32Array) => void;
   close(): void;
@@ -152,9 +115,6 @@ async function openCapture(audio: AudioContext, stream: MediaStream): Promise<Ca
   source.connect(node).connect(audio.destination);
   return capture;
 }
-
-const post = (worker: Worker, message: ToWorker, transfer: Transferable[] = []): void =>
-  worker.postMessage(message, transfer);
 
 /** Loudness as the ear takes it: −60 dB is nothing, −10 dB is full. */
 function loudness(pcm: Float32Array): number {

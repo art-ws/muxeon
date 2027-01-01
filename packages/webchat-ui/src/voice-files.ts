@@ -9,6 +9,13 @@ const CACHE = "muxeon-voice";
 /** A cache key: never requested, only looked up. */
 const keyOf = (file: VoiceFile): string => `voice-cache/${file.sha256}`;
 
+/** Are they all here already? */
+export async function haveVoiceFiles(files: readonly VoiceFile[]): Promise<boolean> {
+  const cache = await caches.open(CACHE).catch(() => undefined);
+  const kept = await Promise.all(files.map((file) => cache?.match(keyOf(file))));
+  return kept.every((response) => response !== undefined);
+}
+
 /** Fetch what is missing, reporting 0…1 of the whole; answers in the order asked. */
 export async function loadVoiceFiles(
   files: readonly VoiceFile[],

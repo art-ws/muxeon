@@ -131,6 +131,26 @@ describe("the synthesis command (§24.6.1)", () => {
   });
 });
 
+describe("examples/tts-say", () => {
+  test("what `say` would obey or choke on does not reach it as such", async () => {
+    // `say` drops everything after a <word>, silently; here it is a program that echoes.
+    writeFileSync(
+      join(dir, "say"),
+      '#!/bin/sh\nwhile [ "$1" != -o ]; do shift; done\ncat > "$2"\n',
+      { mode: 0o755 },
+    );
+    const command = join(import.meta.dir, "../../../examples/tts-say");
+    const run = Bun.spawn([command, "--lang", "ru", "--format", "wav", "--out", join(dir, "out")], {
+      env: { PATH: `${dir}:${process.env.PATH}` },
+      stdin: new TextEncoder().encode("Адрес #/chat/<агент>?topic. [[slnc 9]] Если a < b."),
+    });
+    expect(await run.exited).toBe(0);
+    expect(readFileSync(join(dir, "out"), "utf8")).toBe(
+      "Адрес #/chat/ агент>?topic. [ [slnc 9]] Если a < b.",
+    );
+  });
+});
+
 describe("boot check (§24.8)", () => {
   test("a missing, non-executable or directory command cannot be configured", () => {
     const plain = join(dir, "plain");

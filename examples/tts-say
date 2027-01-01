@@ -27,5 +27,6 @@ case "$format" in
 esac
 [ -z "$voice" ] || set -- "$@" -v "$voice"
 
-# `say` obeys [[commands]] embedded in the text; here the text is only to be read.
-sed 's/\[\[/[ [/g' | say "$@" -o "$out" -f -
+# The text is only to be read, but `say` obeys [[commands]] in it — and drops everything
+# after a <word> in angle brackets, without an error.
+sed -e 's/\[\[/[ [/g' -e 's/<\([^ ]\)/ \1/g' | say "$@" -o "$out" -f -

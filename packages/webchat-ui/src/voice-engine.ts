@@ -132,8 +132,11 @@ export class VoiceEngine {
     this.#session = 0;
   }
 
-  /** Recognize a finished recording once more, with the full context (§24.4). */
-  refine(pcm: Float32Array): VoiceWord[] {
+  /**
+   * Recognize a finished recording once more, with the full context (§24.4). `onWords`
+   * gets the words found so far as they come — a long one takes a while.
+   */
+  refine(pcm: Float32Array, onWords?: (words: readonly VoiceWord[]) => void): VoiceWord[] {
     const x = this.#x;
     const file = withText(x, this.#lang, (lang) =>
       withError(x, (err, n) => x.tinyasr_file_new(this.#models, lang, REFINE_BEAM, err, n)),
@@ -146,6 +149,7 @@ export class VoiceEngine {
       const drain = (): void => {
         for (let r = x.tinyasr_file_next(file); r !== 0; r = x.tinyasr_file_next(file)) {
           words.push(...(JSON.parse(text(x, r)) as VoiceWord[]));
+          onWords?.(words);
         }
       };
       for (let at = 0; at < pcm.length; at += FILE_CHUNK) {

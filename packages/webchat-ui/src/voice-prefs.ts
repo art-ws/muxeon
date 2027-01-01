@@ -15,9 +15,16 @@ export interface VoicePrefs {
   readonly word?: string;
   /** Attach the recording to the message. */
   readonly attach: boolean;
+  /** Mark the sentence being read aloud (§24.7). */
+  readonly highlight: boolean;
 }
 
-export const DEFAULT_VOICE_PREFS: VoicePrefs = { mode: "both", pause: 2.5, attach: false };
+export const DEFAULT_VOICE_PREFS: VoicePrefs = {
+  mode: "both",
+  pause: 2.5,
+  attach: false,
+  highlight: true,
+};
 export const PAUSE_MIN = 1;
 export const PAUSE_MAX = 10;
 
@@ -68,7 +75,7 @@ export function saveVoicePrefs(prefs: VoicePrefs, storage: PrefStorage = localSt
 
 function normalize(value: unknown): VoicePrefs {
   if (typeof value !== "object" || value === null) return DEFAULT_VOICE_PREFS;
-  const { lang, mode, pause, word, attach } = value as Record<string, unknown>;
+  const { lang, mode, pause, word, attach, highlight } = value as Record<string, unknown>;
   return {
     ...(typeof lang === "string" ? { lang } : {}),
     mode: MODES.find((known) => known === mode) ?? DEFAULT_VOICE_PREFS.mode,
@@ -78,5 +85,6 @@ function normalize(value: unknown): VoicePrefs {
         : DEFAULT_VOICE_PREFS.pause,
     ...(typeof word === "string" && word.trim() !== "" ? { word } : {}),
     attach: attach === true,
+    highlight: highlight !== false,
   };
 }

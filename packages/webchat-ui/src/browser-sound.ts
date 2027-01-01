@@ -5,7 +5,16 @@
 import { blobUrl } from "./api";
 import type { Sound } from "./speaker";
 
+/** A sound being heard: what reading along needs of it (§24.7). */
+export interface Playback {
+  readonly buffer: AudioBuffer;
+  /** Seconds heard so far. */
+  position(): number;
+}
+
 export class BrowserSound implements Sound {
+  /** Called as a sound starts; what it returns — as it ends, by itself or not. */
+  onStart: ((playback: Playback) => () => void) | undefined;
   #context: AudioContext | undefined;
   #source: AudioBufferSourceNode | undefined;
   #loading: AbortController | undefined;
@@ -37,10 +46,16 @@ export class BrowserSound implements Sound {
     }
     if (loading.signal.aborted) return;
     this.#source = source;
+    const { buffer } = source;
     await new Promise<void>((resolve) => {
       source.onended = () => resolve(); // also after stop()
       source.connect(context.destination);
       source.start();
+      const from = context.currentTime;
+      // What is played now is heard a little later — over Bluetooth, noticeably.
+      const position = (): number => context.currentTime - from - (context.outputLatency || 0);
+      const ended = this.onStart?.({ buffer, position });
+      if (ended !== undefined) source.addEventListener("ended", ended);
     });
   }
 

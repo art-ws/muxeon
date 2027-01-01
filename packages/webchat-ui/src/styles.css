@@ -1492,6 +1492,12 @@ body,
   padding: 16px 18px;
 }
 
+/* the sentence being read aloud (§24.7, FR-229) — quiet on purpose: it is read along with,
+   not hunted for */
+::highlight(read-aloud) {
+  background-color: rgb(79 140 255 / 24%);
+}
+
 /* the scrollable content wrapper (T106) — the ResizeObserver pin target;
    carries the column layout the .feed itself used to have */
 .feed-content {

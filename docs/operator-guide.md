@@ -1411,7 +1411,7 @@ agent with no human neighbour is told `NO_AUDIENCE`. The slot lives in
 `<config_dir>/state/alarms/<agent>.json` and survives a restart; each transition
 is one line in the server log (`alarm dev <id> answered K=0.85 by alex`).
 
-## 12. Voice mode (§24, FR-218…FR-228)
+## 12. Voice mode (§24, FR-218…FR-229)
 
 Talk to an agent and hear it answer. The mode **duplicates** the text chat, it does
 not replace it: what you say arrives as an ordinary text message, the answer arrives
@@ -1428,10 +1428,14 @@ a pause — with a visible countdown — it is sent. Or finish with the word "se
 - The answer plays by itself. While it plays the microphone is not listened to, so the
   agent never hears itself; "Stop" or Esc ends it.
 - Every agent message also has a ▶ that reads it aloud, with the mode off too.
+- The sentence being read is highlighted in the message, and a long answer scrolls along
+  until you scroll it yourself. Your browser works the timing out from the sound, so it
+  needs the recognizer's files: they are there once the voice mode has been on.
 - Leaving the chat, signing out or reloading the page switches the mode off.
 
 All preferences are in Settings → Voice: speech language, when to send, the length of
-the pause, the send word, and whether to attach the recording (off by default). Speech
+the pause, the send word, whether to attach the recording (off by default) and whether
+to highlight what is read (on by default). Speech
 is recognized **in your browser**; the sound leaves it only if you switch that on.
 
 **Setting it up.** Two things are needed; without either there is no button at all.
