@@ -3,7 +3,7 @@
 // violation is a fatal ConfigError with its location (FR-33). Cross-field rules
 // (§7.5 — topology closure, queue-key uniqueness, …) are added in T05.
 
-import type { CommandGrantsMap, SessionGrantsMap } from "@muxeon/core";
+import { type CommandGrantsMap, type SessionGrantsMap, isLanguageTag } from "@muxeon/core";
 import { hasEnvKey, joinPointer } from "./env";
 import { ConfigError } from "./error";
 import { parseKeyScript } from "./key-script";
@@ -544,6 +544,42 @@ export const ALARMS_DEFAULT_MAX_TEXT = 4096;
 export const ALARMS_DEFAULT_MAX_OPTIONS = 6;
 export const ALARMS_DEFAULT_MAX_OPTION_LENGTH = 80;
 
+/** Audio formats a synthesis command may be asked for (§24.8) — all play in every browser. */
+export const VOICE_FORMATS = ["m4a", "mp3", "wav"] as const;
+export type VoiceFormat = (typeof VOICE_FORMATS)[number];
+
+/**
+ * The synthesis command of the voice mode (§24.6.1, FR-224): an argv with a fixed
+ * contract behind which any engine may stand. `command[0]` is an absolute path — the
+ * command runs without a shell and without a lookup.
+ */
+export interface VoiceTtsConfig {
+  readonly command: readonly string[];
+  readonly format?: VoiceFormat;
+  /** Language → the command's `--voice`; a base tag ("ru") covers its regions. */
+  readonly voices?: Readonly<Record<string, string>>;
+  /** Extra environment of the command; secrets arrive here as `$env` (§7.3). */
+  readonly env?: Readonly<Record<string, string>>;
+  readonly timeout?: string;
+  /** Characters read aloud; a longer answer is cut at a sentence (§24.6.2). */
+  readonly maxChars?: number;
+}
+
+/**
+ * The voice mode (§24.8, FR-227). Absent ⇒ there is no voice mode: no button, no
+ * settings section, no synthesis — the panel is exactly what it was.
+ */
+export interface VoiceConfig {
+  readonly tts: VoiceTtsConfig;
+  /** Words the speech recognizer should expect — names, jargon (§24.4). */
+  readonly vocabulary?: readonly string[];
+}
+
+/** Defaults of the `voice` block (§24.8). */
+export const VOICE_DEFAULT_FORMAT: VoiceFormat = "m4a";
+export const VOICE_DEFAULT_TIMEOUT = "60s";
+export const VOICE_DEFAULT_MAX_CHARS = 2000;
+
 export type TopologyMap = Readonly<Record<string, readonly string[]>>;
 
 export interface MuxeonConfig {
@@ -587,6 +623,8 @@ export interface MuxeonConfig {
    * is ON with defaults; `enabled: false` switches every door off at once.
    */
   readonly alarms?: AlarmsConfig;
+  /** The voice mode (§24.8, FR-227): the synthesis command; absent ⇒ no voice mode. */
+  readonly voice?: VoiceConfig;
   /** Per-agent-type defaults keyed by adapter type (§7.1, FR-64). */
   readonly types?: Readonly<Record<string, AgentTypeConfig>>;
   /**
@@ -1455,6 +1493,81 @@ function validateSchedules(value: unknown, path: string): SchedulesConfig {
   return out;
 }
 
+// voice: { tts: { command, format?, voices?, env?, timeout?, maxChars? }, vocabulary? }
+// — closed shapes (§24.8, FR-227). Whether `command[0]` can be run is checked at boot,
+// where the file system is (the config layer only reads the shape).
+const VOICE_FIELDS = ["tts", "vocabulary"];
+const VOICE_TTS_FIELDS = ["command", "format", "voices", "env", "timeout", "maxChars"];
+
+export function validateVoice(value: unknown, path: string): VoiceConfig {
+  const obj = requireObject(value, path);
+  rejectUnknown(obj, VOICE_FIELDS, "voice", path);
+  const ttsPath = joinPointer(path, "tts");
+  const tts = requireObject(obj.tts, ttsPath);
+  rejectUnknown(tts, VOICE_TTS_FIELDS, "voice.tts", ttsPath);
+  const commandPath = joinPointer(ttsPath, "command");
+  const command = requireArray(tts.command, commandPath).map((part, i) =>
+    requireNonEmptyString(part, joinPointer(commandPath, String(i))),
+  );
+  if (command[0] === undefined || !command[0].startsWith("/")) {
+    throw new ConfigError("voice.tts.command must start with an absolute path", {
+      path: commandPath,
+    });
+  }
+  const formatPath = joinPointer(ttsPath, "format");
+  const format = VOICE_FORMATS.find((known) => known === tts.format);
+  if (tts.format !== undefined && format === undefined) {
+    throw new ConfigError(`expected one of ${VOICE_FORMATS.join(", ")}`, { path: formatPath });
+  }
+  const voicesPath = joinPointer(ttsPath, "voices");
+  const voices = tts.voices === undefined ? undefined : validateStringMap(tts.voices, voicesPath);
+  for (const [lang, voice] of Object.entries(voices ?? {})) {
+    if (!isLanguageTag(lang)) {
+      throw new ConfigError(`"${lang}" is not a language tag`, {
+        path: joinPointer(voicesPath, lang),
+      });
+    }
+    requireNonEmptyString(voice, joinPointer(voicesPath, lang));
+  }
+  const vocabularyPath = joinPointer(path, "vocabulary");
+  return {
+    tts: {
+      command,
+      ...(format !== undefined ? { format } : {}),
+      ...(voices !== undefined ? { voices } : {}),
+      ...(tts.env !== undefined
+        ? { env: validateStringMap(tts.env, joinPointer(ttsPath, "env")) }
+        : {}),
+      ...(tts.timeout !== undefined
+        ? { timeout: requireDuration(tts.timeout, joinPointer(ttsPath, "timeout")) }
+        : {}),
+      ...(tts.maxChars !== undefined
+        ? { maxChars: requirePositiveInt(tts.maxChars, joinPointer(ttsPath, "maxChars")) }
+        : {}),
+    },
+    ...(obj.vocabulary !== undefined
+      ? {
+          vocabulary: requireArray(obj.vocabulary, vocabularyPath).map((word, i) =>
+            requireNonEmptyString(word, joinPointer(vocabularyPath, String(i))),
+          ),
+        }
+      : {}),
+  };
+}
+
+function rejectUnknown(
+  obj: Record<string, unknown>,
+  known: readonly string[],
+  what: string,
+  path: string,
+): void {
+  for (const key of Object.keys(obj)) {
+    if (!known.includes(key)) {
+      throw new ConfigError(`unknown ${what} field "${key}"`, { path: joinPointer(path, key) });
+    }
+  }
+}
+
 // alarms: { enabled?, maxText?, maxOptions?, maxOptionLength? } — a closed shape
 // (§22.8, FR-207). A cap is a positive integer; a typo must fail the boot rather
 // than become a silent default on the one path an agent uses to cry for help.
@@ -1733,6 +1846,7 @@ export function validateStructure(value: unknown): MuxeonConfig {
   const schedules =
     root.schedules === undefined ? undefined : validateSchedules(root.schedules, "/schedules");
   const alarms = root.alarms === undefined ? undefined : validateAlarms(root.alarms, "/alarms");
+  const voice = root.voice === undefined ? undefined : validateVoice(root.voice, "/voice");
   const users = root.users === undefined ? undefined : validateUsers(root.users, "/users");
   const imports =
     root.imports === undefined ? undefined : validateImports(root.imports, "/imports");
@@ -1752,6 +1866,7 @@ export function validateStructure(value: unknown): MuxeonConfig {
     ...(reactions !== undefined ? { reactions } : {}),
     ...(schedules !== undefined ? { schedules } : {}),
     ...(alarms !== undefined ? { alarms } : {}),
+    ...(voice !== undefined ? { voice } : {}),
     ...(imports !== undefined ? { imports } : {}),
     ...(federation !== undefined ? { federation } : {}),
   };

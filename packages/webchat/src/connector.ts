@@ -29,7 +29,7 @@ import {
   normalizePayload,
   operatorErrorText,
 } from "@muxeon/channels";
-import type { AgentStatus, Message, Signal } from "@muxeon/core";
+import { type AgentStatus, type Message, type Signal, isLanguageTag } from "@muxeon/core";
 import type { Alarm, AlarmsHub } from "./alarms";
 import {
   LoginRateLimiter,
@@ -50,7 +50,9 @@ import type {
 } from "./ports";
 import { PromptError, type PromptLibrary, type PromptStore } from "./prompts";
 import type { ReactionView, ReactionsHub } from "./reactions";
+import type { SpeechHub, SpeechView } from "./speech";
 import { TopicError, type TopicView } from "./topics";
+import { installedVoiceAssets, voiceAssetByName } from "./voice-assets";
 
 export const SESSION_COOKIE = "muxeon_webchat";
 
@@ -126,6 +128,13 @@ export type WebchatEvent =
       readonly alarm: Alarm | null;
     }
   | {
+      /** A message's speech changed (§24.6.3, FR-225) — the state beside the record. */
+      readonly type: "speech";
+      readonly peer: string;
+      readonly id: string;
+      readonly speech: SpeechView;
+    }
+  | {
       /**
        * An agent↔agent record's reactions changed (§19.13, FR-182) — the journal
        * row's folded state. Admin tabs only, like the journal itself, and
@@ -193,6 +202,15 @@ export interface WebchatUserOptions {
   readonly lifecycle?: WebchatLifecycle;
 }
 
+/** What the panel's voice mode is made of (§24.8) — assembled by the server. */
+export interface WebchatVoice {
+  readonly speech: SpeechHub;
+  /** Where `muxeon voice fetch` puts the recognizer's files. */
+  readonly assetsDir: string;
+  /** Words the recognizer should expect (`voice.vocabulary`). */
+  readonly vocabulary: readonly string[];
+}
+
 export interface WebchatConnectorOptions {
   /**
    * Legacy single-operator binding (§12.1). Absent in users mode (§17.2) — the
@@ -257,6 +275,12 @@ export interface WebchatConnectorOptions {
    * panel offers neither the composer items nor the page.
    */
   readonly prompts?: PromptStore;
+  /**
+   * The voice mode (§24, FR-218…FR-228): the speech hub, the recognizer's files and
+   * the words to expect. Absent ⇒ `/api/voice/*` and the speech endpoint refuse, the
+   * session says nothing about voice and the panel offers none of it.
+   */
+  readonly voice?: WebchatVoice;
   /** Built SPA dir (§12.7, the @muxeon/webchat-ui dist); absent ⇒ non-API 404. */
   readonly staticDir?: string;
   /**
@@ -519,6 +543,9 @@ export class WebchatConnector implements ChannelConnector {
         owner,
       );
     });
+    options.voice?.speech.registerPush((owner, event) =>
+      this.#push({ type: "speech", ...event }, owner),
+    );
     // Alarms (§22.4): the hub decides WHO sees an alarm (the agent's human
     // neighbours); this surface only knows which of them have a tab open here —
     // which is also the "watching" count the agent is told (§22.3).
@@ -703,6 +730,7 @@ export class WebchatConnector implements ChannelConnector {
         this.bindOperator === undefined ? undefined : this.#identities.get(this.bindOperator);
       const topic = this.#topicOf(operator, history.peerOf(signal), signal.id);
       this.#push({ type: "message", record: signal, ...topic }, this.bindOperator);
+      this.#speakReply(operator, signal);
       this.#options.onDelivered?.(signal);
     }
   }
@@ -721,7 +749,22 @@ export class WebchatConnector implements ChannelConnector {
       { type: "message", record: signal, ...this.#topicOf(identity, peer, signal.id) },
       user,
     );
+    this.#speakReply(identity, signal);
     this.#options.onDelivered?.(signal);
+  }
+
+  /**
+   * The answer to a dictated message is read aloud (§24.6.3). Called AFTER the text is
+   * in the history and on its way to the tabs, and never awaited: the voice may only
+   * ever be late, it cannot hold a delivery back (§10.36).
+   */
+  #speakReply(identity: Identity | undefined, signal: Signal): void {
+    const speech = this.#options.voice?.speech;
+    if (speech === undefined || identity?.history === undefined) return;
+    if (!this.#isAgentPeer(identity, identity.history.peerOf(signal))) return;
+    speech
+      .onDelivered(identity.name, identity.history, signal)
+      .catch((error) => warn(`speech of "${signal.id}" was not queued: ${String(error)}`));
   }
 
   /**
@@ -789,6 +832,15 @@ export class WebchatConnector implements ChannelConnector {
     const reaction = reactionRoute(url.pathname);
     if (reaction !== null && (req.method === "POST" || req.method === "DELETE")) {
       return this.handleReaction(reaction, req, me);
+    }
+    // Voice mode (§24, FR-225/FR-227): the speech of one message, and the recognizer's
+    // files — both behind the auth gate like everything here.
+    const speechTarget = speechRoute(url.pathname);
+    if (speechTarget !== null && req.method === "POST") {
+      return this.handleSpeech(speechTarget, req, me);
+    }
+    if (url.pathname.startsWith("/api/voice/assets/") && req.method === "GET") {
+      return this.handleVoiceAsset(url);
     }
     // Alarms (§22.4, FR-205): the viewer's neighbours' active alarms, and the three
     // things a human can do to one. The user is the session, never a path segment.
@@ -903,12 +955,18 @@ export class WebchatConnector implements ChannelConnector {
   // Carries the identity too (§17.7): the panel needs to know WHO it is logged in
   // as and whether the transport journal is available to that role (FR-131).
   async handleSession(req: Request, me: Identity): Promise<Response> {
+    const voice = this.#options.voice;
+    // Offered only when the recognizer is installed (§24.8/§24.9).
+    const assets = voice === undefined ? undefined : await installedVoiceAssets(voice.assetsDir);
     return json({
       expiresAt: me.sessions.expiresAt(sessionToken(req)),
       user: me.name,
       role: me.role,
       ...(me.title !== undefined ? { title: me.title } : {}),
       ...(me.isUser ? { selfChat: true } : {}),
+      ...(voice !== undefined && assets !== undefined
+        ? { voice: { ...assets, vocabulary: voice.vocabulary } }
+        : {}),
     });
   }
 
@@ -1021,6 +1079,17 @@ export class WebchatConnector implements ChannelConnector {
     if (!hasText && blobIds.length === 0) {
       return json({ error: '"text" and/or "blobs" is required' }, 400);
     }
+    // Voice mode (§24.5, FR-218): a modifier of an ordinary text message to an AGENT —
+    // there is nobody to warn about a transcript in a console or in a person's chat.
+    const voice = body.voice as { lang?: unknown } | undefined;
+    if (voice !== undefined) {
+      if (typeof voice !== "object" || voice === null || !isLanguageTag(voice.lang)) {
+        return json({ error: '"voice" must be {"lang": <language tag>} (§24.5)' }, 400);
+      }
+      if (raw || !hasText || !this.#isAgentPeer(me, to)) {
+        return json({ error: '"voice" needs text, an agent and no raw mode (§24.5)' }, 400);
+      }
+    }
     const refs: BlobRef[] = [];
     for (const blobId of blobIds) {
       if (typeof blobId !== "string" || blobId.length === 0) {
@@ -1042,6 +1111,7 @@ export class WebchatConnector implements ChannelConnector {
       // {text?, blobs} convention with opaque refs.
       payload: refs.length === 0 ? (text as string) : { ...(hasText ? { text } : {}), blobs: refs },
       ...(typeof replyTo === "string" ? { replyTo } : {}),
+      ...(voice !== undefined ? { voice: { lang: voice.lang as string } } : {}),
       origin: "webchat",
       // Raw transport mode (FR-88, §14): the dispatcher injects the text verbatim
       // and captures the console as the reply.
@@ -1508,7 +1578,50 @@ export class WebchatConnector implements ChannelConnector {
       page.records.map((record) => record.id),
       { merged: self }, // the self-chat thread is merged across every pair (§17.7)
     );
-    return json({ ...page, ...(reactions !== undefined ? { reactions } : {}) });
+    const speech = await this.#options.voice?.speech.map(me.name, history, page.records);
+    return json({
+      ...page,
+      ...(reactions !== undefined ? { reactions } : {}),
+      ...(speech !== undefined ? { speech } : {}),
+    });
+  }
+
+  // POST /api/history/:peer/messages/:id/speech {lang} (§24.6.3, FR-225): have one
+  // AGENT message read aloud. Idempotent — a retry of a ready one answers what is there,
+  // a retry of a failed one tries again. Owner-scoped like the reactions route.
+  async handleSpeech(
+    target: { peer: string; messageId: string },
+    req: Request,
+    me: Identity,
+  ): Promise<Response> {
+    const hub = this.#options.voice?.speech;
+    if (hub === undefined || me.history === undefined) {
+      return json({ error: "the voice mode is not configured", code: "VOICE_DISABLED" }, 409);
+    }
+    const body = await readJsonObject(req);
+    const lang = body?.lang;
+    if (!isLanguageTag(lang)) return json({ error: '"lang" must be a language tag' }, 400);
+    const { peer, messageId } = target;
+    const record = await me.history.find(messageId, peer);
+    if (record === undefined || record.from !== peer || !this.#isAgentPeer(me, peer)) {
+      return json({ error: `no agent message "${messageId}" in this chat` }, 404);
+    }
+    return json({ speech: await hub.request(me.name, me.history, record, lang) });
+  }
+
+  // GET /api/voice/assets/:file (§24.9, FR-227): a recognizer file by its MANIFEST name
+  // — nothing else has an address. `no-store`: the panel keeps the file itself, by hash
+  // (Cache Storage), and a second copy of 33 MB in the HTTP cache would be waste.
+  async handleVoiceAsset(url: URL): Promise<Response> {
+    const name = decodeURIComponent(url.pathname.slice("/api/voice/assets/".length));
+    const asset = voiceAssetByName(name);
+    const dir = this.#options.voice?.assetsDir;
+    if (dir === undefined || asset === undefined) return json({ error: "not found" }, 404);
+    const file = Bun.file(join(dir, asset.file));
+    if (!(await file.exists())) return json({ error: "not found" }, 404);
+    return new Response(file, {
+      headers: { "content-type": "application/octet-stream", "cache-control": "no-store" },
+    });
   }
 
   // GET /api/reactions (§19.5, FR-161/FR-166): the declared catalog plus the
@@ -1766,6 +1879,7 @@ export class WebchatConnector implements ChannelConnector {
     if (peer.length === 0) return json({ error: "agent name required" }, 400);
     await history.clear(peer);
     await this.#options.reactions?.clear(me.name, peer); // the sidecar goes too (§19.4)
+    await this.#options.voice?.speech.compact(history, peer); // …and the speech (§24.6.3)
     this.#push({ type: "history-cleared", peer }, me.name);
     return json({ ok: true, peer });
   }
@@ -1884,6 +1998,7 @@ export class WebchatConnector implements ChannelConnector {
     if (ids.length > 0) {
       const live = new Set((await history.all(peer)).map((record) => record.id));
       await this.#options.reactions?.compact(me.name, peer, live);
+      await this.#options.voice?.speech.compact(history, peer);
     }
     this.#push({ type: "history-cleared", peer, topicId, ids }, me.name);
     await this.#pushTopics(me, peer);
@@ -1896,10 +2011,15 @@ export class WebchatConnector implements ChannelConnector {
   }
 
   /**
-   * Topics exist for a chat with an AGENT the identity can see (§23.1): not the
-   * self chat, not a user peer, not a group/tag broadcast, not a non-neighbour.
+   * Topics exist for a chat with an AGENT the identity can see (§23.1) — and so does
+   * the voice mode (§24.10).
    */
   #hasTopics(me: Identity, peer: string): boolean {
+    return this.#isAgentPeer(me, peer);
+  }
+
+  /** Not the self chat, not a user peer, not a group/tag broadcast, not a non-neighbour. */
+  #isAgentPeer(me: Identity, peer: string): boolean {
     if (me.isUser && peer === me.name) return false;
     const ports = me.ports;
     if (ports === undefined || !ports.listPeers().includes(peer)) return false;
@@ -1965,7 +2085,11 @@ export class WebchatConnector implements ChannelConnector {
     // Name/mime come from the upload cache or from the CALLER's own history
     // (§10.22) — never from another user's log, and never from the request.
     const meta = this.#blobMeta.get(id) ?? (await me.history?.findBlobRef(id));
-    const mime = meta?.mime ?? "application/octet-stream";
+    const spoken =
+      meta === undefined && me.history !== undefined
+        ? await this.#options.voice?.speech.mimeOf(me.history, id)
+        : undefined;
+    const mime = meta?.mime ?? spoken ?? "application/octet-stream";
     const inline = INLINE_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix));
     const name = (meta?.name ?? id).replace(/[^\w. -]/g, "_"); // header-safe (§8.7)
     return new Response(bytes.slice().buffer as ArrayBuffer, {
@@ -2228,6 +2352,16 @@ function preview(payload: unknown): string {
   const text = normalized.text ?? "";
   const blobs = normalized.blobs.length > 0 ? `[${normalized.blobs.length} attachment(s)]` : "";
   return `${text} ${blobs}`.trim().slice(0, 120);
+}
+
+/** /api/history/<peer>/messages/<id>/speech by segments (§24.6.3); null = not one. */
+function speechRoute(pathname: string): { peer: string; messageId: string } | null {
+  if (!pathname.startsWith("/api/history/")) return null;
+  const segments = pathname.slice("/api/history/".length).split("/");
+  if (segments.length !== 4 || segments[1] !== "messages" || segments[3] !== "speech") return null;
+  const peer = decodeURIComponent(segments[0] ?? "");
+  const messageId = decodeURIComponent(segments[2] ?? "");
+  return peer.length === 0 || messageId.length === 0 ? null : { peer, messageId };
 }
 
 /**

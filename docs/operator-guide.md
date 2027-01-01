@@ -454,6 +454,8 @@ muxeon routines put <owner> <id> <file.md>
 muxeon schedules list [<agent>]                # deferred self-chains agents armed (§21)
 muxeon schedules cancel <agent> <id> [<index>] # …disarm one item, or the whole chain
 muxeon hash-password [--stdin]                 # argon2id hash for users[].auth (§17.4)
+muxeon voice fetch [<lang>…]                   # the browser's speech recognizer (section 12)
+muxeon voice check                             # is the voice mode ready; tries the synthesis
 ```
 
 Notes:
@@ -1408,6 +1410,80 @@ Exceeding a cap is a refusal (`ALARM_LIMIT`), and a level outside 0…1 is
 agent with no human neighbour is told `NO_AUDIENCE`. The slot lives in
 `<config_dir>/state/alarms/<agent>.json` and survives a restart; each transition
 is one line in the server log (`alarm dev <id> answered K=0.85 by alex`).
+
+## 12. Voice mode (§24, FR-218…FR-228)
+
+Talk to an agent and hear it answer. The mode **duplicates** the text chat, it does
+not replace it: what you say arrives as an ordinary text message, the answer arrives
+as ordinary text and is then read aloud. History, topics, search and channels see a
+normal conversation, and when any part of the speech fails the text still gets through.
+
+**In the panel.** In a chat with an agent, press the voice button beside the
+microphone. The composer turns into one line: an indicator that moves with your voice,
+the text as it is recognized, one main action and "×". Say your message and stop: after
+a pause — with a visible countdown — it is sent. Or finish with the word "send"
+("отправить" in Russian): said **last** it sends at once and is not part of the message.
+
+- Click the text to correct it by hand; click the indicator to mute the microphone.
+- The answer plays by itself. While it plays the microphone is not listened to, so the
+  agent never hears itself; "Stop" or Esc ends it.
+- Every agent message also has a ▶ that reads it aloud, with the mode off too.
+- Leaving the chat, signing out or reloading the page switches the mode off.
+
+All preferences are in Settings → Voice: speech language, when to send, the length of
+the pause, the send word, and whether to attach the recording (off by default). Speech
+is recognized **in your browser**; the sound leaves it only if you switch that on.
+
+**Setting it up.** Two things are needed; without either there is no button at all.
+
+1. The recognizer the browser runs (about 36 MB, kept in `<config_dir>/webchat/voice/`).
+   Each file is pinned by size and SHA-256:
+
+   ```
+   muxeon voice fetch            # English, Russian, Ukrainian — one model
+   muxeon voice fetch de fr      # other languages
+   ```
+
+2. A command that turns text into an audio file, in a top-level `voice` block:
+
+   ```jsonc
+   "voice": {
+     "tts": {
+       "command": ["/opt/muxeon/tts-say"],       // argv, no shell; an absolute path
+       "format": "m4a",                          // m4a (default) | mp3 | wav
+       "voices": { "ru": "Milena", "en": "Samantha" },   // language → --voice
+       "env": { "TTS_KEY": { "$env": "TTS_KEY" } },      // secrets only via $env
+       "timeout": "60s",
+       "maxChars": 2000                          // a longer answer is read up to here
+     },
+     "vocabulary": ["Muxeon", "staging"]         // words the recognizer should expect
+   }
+   ```
+
+`muxeon voice check` reports what is missing and has the command read a test phrase.
+
+**The command** can be anything — a system voice, a local model, a cloud API — as long
+as it keeps this contract:
+
+```
+<command…> --lang <BCP-47> --format <ext> --out <absolute path> [--voice <name>]
+```
+
+The text comes on **stdin** (UTF-8). Success is exit code 0 **and** a non-empty file at
+`--out`; anything else is a failure, and the end of stderr goes to the server log. One
+call runs at a time. The command gets `PATH`, `HOME`, `TMPDIR`, `LANG`, the proxy
+variables and `tts.env` — never the server's own secrets. `examples/tts-say` is a
+complete one for macOS.
+
+> A cloud speech service receives the **text of your agents' answers**. That is your
+> decision to make when you choose the command; a local voice keeps them on the machine.
+
+Code, tables, formulas and links are shown in the chat but not read. A dictated message
+tells the agent so, which is why answers to speech tend to be shorter and plainer. An
+answer whose synthesis failed is marked "not read aloud", with a retry.
+
+Browsers give the microphone only to HTTPS or `localhost`. On a plain `http://<ip>`
+address the panel says so instead of listening.
 
 Security posture, the trust boundary and the reporting process are documented in
 [SECURITY.md](../SECURITY.md); the invariants the test suite defends are listed

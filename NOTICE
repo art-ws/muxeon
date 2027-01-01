@@ -1,0 +1,12 @@
+Muxeon — third-party notices
+
+The optional voice mode runs a speech recognizer in the browser. Its files are NOT part
+of this package or repository: `muxeon voice fetch` downloads them on request, each
+pinned by size and SHA-256.
+
+- tinyasr — speech recognition engine (WebAssembly) and its speech models.
+  https://github.com/dkaraush/tinyasr
+  Licensed under the Apache License, Version 2.0.
+- Silero VAD — voice activity detection model.
+  https://github.com/snakers4/silero-vad
+  Licensed under the MIT License.

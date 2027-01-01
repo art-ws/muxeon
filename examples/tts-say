@@ -1,0 +1,31 @@
+#!/bin/sh
+# A synthesis command for the voice mode on macOS: the built-in `say` voice.
+# Point `voice.tts.command` at a copy of this file, or write your own — any program works
+# that takes these options, reads the text from stdin and leaves the audio in --out:
+#
+#   tts-say --lang <BCP-47> --format <m4a|wav> --out <absolute path> [--voice <name>]
+#
+# Installed voices: say -v '?'
+set -eu
+
+voice=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --out) out=$2 ;;
+    --format) format=$2 ;;
+    --voice) voice=$2 ;;
+    --lang) ;; # a `say` voice already speaks one language
+    *) echo "tts-say: unknown option $1" >&2; exit 2 ;;
+  esac
+  shift 2
+done
+
+case "$format" in
+  m4a) set -- --file-format=m4af --data-format=aac ;;
+  wav) set -- --file-format=WAVE --data-format=LEI16@22050 ;;
+  *) echo "tts-say: cannot make $format — use m4a or wav" >&2; exit 2 ;;
+esac
+[ -z "$voice" ] || set -- "$@" -v "$voice"
+
+# `say` obeys [[commands]] embedded in the text; here the text is only to be read.
+sed 's/\[\[/[ [/g' | say "$@" -o "$out" -f -

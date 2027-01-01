@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { discoverConfig } from "@muxeon/config";
 import { mimeByName } from "../exchange-reply";
+import { runVoiceCli } from "./voice";
 
 export const CLI_COMMANDS: ReadonlySet<string> = new Set([
   "agents",
@@ -23,6 +24,7 @@ export const CLI_COMMANDS: ReadonlySet<string> = new Set([
   "routines",
   "schedules",
   "hash-password",
+  "voice",
 ]);
 
 export interface CliIO {
@@ -109,6 +111,8 @@ const USAGE = `usage:
   muxeon schedules list [<agent>]             # what agents armed for themselves (§21.7)
   muxeon schedules cancel <agent> <id> [<index>]
   muxeon hash-password [--stdin]              # argon2id hash for users[].auth.passwordHash (FR-122)
+  muxeon voice fetch [<lang>…]                # the browser's speech recognizer for the voice mode (FR-227)
+  muxeon voice check                          # is the voice mode ready; reads a phrase aloud to a file
 options: --url <admin-url> | --config <path>`;
 
 export async function runCli(argv: readonly string[], io: CliIO): Promise<number> {
@@ -117,6 +121,8 @@ export async function runCli(argv: readonly string[], io: CliIO): Promise<number
     // running server nor a config, so it runs before argv parsing and the admin
     // base resolution — its only option, `--stdin`, carries no value.
     if (argv[0] === "hash-password") return await hashPassword(argv.slice(1), io);
+    // voice (§24.9, FR-227) prepares files and tries the synthesis command — offline too.
+    if (argv[0] === "voice") return await runVoiceCli(argv.slice(1), io);
     const args = parseArgs(argv);
     const base = resolveBase(args, io.cwd ?? process.cwd());
     const transport = io.fetchImpl ?? fetch;

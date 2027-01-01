@@ -74,7 +74,26 @@ export interface Signal {
    * dedup, history, connectors, channels, federation) to change one instruction.
    */
   readonly expectsReply?: boolean;
+  /**
+   * The message was DICTATED in the voice mode (§24.5, FR-218/FR-223): the payload is
+   * an automatic transcript and the answer will be read aloud. A modifier like `raw`,
+   * never a kind — the text travels exactly as any other; the render adds one line.
+   */
+  readonly voice?: VoiceMark;
 }
+
+/** The voice-mode modifier of a message (§24.5): the language it was spoken in. */
+export interface VoiceMark {
+  /** BCP-47 tag — also the language the answer is read in (§24.6). */
+  readonly lang: string;
+}
+
+/**
+ * A usable BCP-47 tag? It ends up in the argv of the synthesis command (§24.6.1), so
+ * the shape is checked where the value enters: no tag may look like an option.
+ */
+export const isLanguageTag = (value: unknown): value is string =>
+  typeof value === "string" && /^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}$/.test(value);
 
 /**
  * Is this signal a NOTICE — delivered as a turn, but asking for nothing (§13.7,

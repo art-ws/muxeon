@@ -131,6 +131,16 @@ export function renderReplyReference(message: Signal, viaMcp: boolean): string |
 }
 
 /**
+ * The voice-mode line (§24.5, FR-223): the agent is TOLD that the text was dictated
+ * and that its answer will be read aloud — nothing else changes, the reply contract
+ * below stays the one it always was (§10.29). Undefined for an ordinary message.
+ */
+export function renderVoiceNotice(message: Signal): string | undefined {
+  if (message.voice === undefined) return undefined;
+  return "[voice mode: the user DICTATED this message (automatic transcript — names and terms may be misheard) and your answer will be READ ALOUD to them. Answer as you would say it: the outcome first, short plain sentences. Code, tables and links are shown in the chat but not read, so say in words what they mean.]";
+}
+
+/**
  * The explicit reply hint (§8.3, T57). Live finding: bare attribution is NOT
  * enough — a model answers in its terminal and never calls the tool. The hint
  * names the exact call; an agent without an MCP client simply cannot follow it
@@ -261,9 +271,11 @@ export function makeDefaultRender(
     if (ctx?.messageFile === undefined) {
       // Legacy shape: no exchange materialized for this turn.
       const reference = renderReplyReference(message, true);
+      const voice = renderVoiceNotice(message);
       return [
         renderAttribution(message),
         ...(reference !== undefined ? [reference] : []),
+        ...(voice !== undefined ? [voice] : []),
         renderPayload(message.payload, options.blobsDir),
         renderReplyHint(message),
       ].join("\n");
@@ -274,9 +286,11 @@ export function makeDefaultRender(
     // The reference sits with the attribution, BEFORE the payload: it is a header
     // about this message, and the tail of the input belongs to the reply contract.
     const reference = renderReplyReference(message, ctx.replyVia === "mcp");
+    const voice = renderVoiceNotice(message);
     const parts = [
       renderAttribution(message),
       ...(reference !== undefined ? [reference] : []),
+      ...(voice !== undefined ? [voice] : []),
       ...(inline && text !== undefined ? [text] : []),
       ...attachments, // resolved paths render ONLY here — message.json has opaque refs
       // Exactly one reply contract (§10.29): the compact MCP form only when the

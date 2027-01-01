@@ -407,6 +407,7 @@ export class Router {
       ts: message.ts,
       payload: message.payload,
       ...(message.replyTo !== undefined ? { replyTo: message.replyTo } : {}),
+      ...(message.voice !== undefined ? { voice: message.voice } : {}),
       ...(message.origin !== undefined ? { origin: message.origin } : {}),
       fed: { to: parts.head, hops: 0 },
     };
@@ -517,6 +518,7 @@ export class Router {
       ts: record.ts,
       payload: record.payload,
       ...(record.replyTo !== undefined ? { replyTo: record.replyTo } : {}),
+      ...(record.voice !== undefined ? { voice: record.voice } : {}),
       origin: `fed:${linkName}`,
     };
     await enqueue(queuePaths(this.#root, key), {

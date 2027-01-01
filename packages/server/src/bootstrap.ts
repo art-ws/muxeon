@@ -32,6 +32,8 @@ import {
   type SchedulesConfig,
   type TeardownConfig,
   type UserConfig,
+  VOICE_DEFAULT_FORMAT,
+  VOICE_DEFAULT_MAX_CHARS,
   channelName,
   discoverConfig,
   loadConfigFile,
@@ -126,10 +128,12 @@ import {
   ReactionStore,
   ReactionUsage,
   ReactionsHub,
+  SpeechHub,
   WebchatConnector,
   type WebchatLifecycle,
   type WebchatPorts,
   encodePeerName,
+  voiceAssetsDir,
 } from "@muxeon/webchat";
 import { createBlobsAdmin } from "./admin/blobs";
 import { createChannelsAdmin } from "./admin/channels";
@@ -159,6 +163,7 @@ import { routeRawReply } from "./raw-reply";
 import { createTextRedactor } from "./redact";
 import { SchedulePlane, chainView, scheduleExecutors } from "./schedules";
 import { type ServerSurface, startSurface } from "./surface";
+import { TTS_MIME, assertTtsCommand, runTts } from "./tts";
 import { type ChannelRuntime, type ConnectorFactory, wireChannels } from "./wire-channels";
 import { type FederationHandle, buildRouterFederation, wireFederation } from "./wire-federation";
 import { type UserRuntime, wireUsers } from "./wire-users";
@@ -900,6 +905,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
   // Alarms (§22): built with the channels in step 8b (the panel registers its
   // sockets into it), read lazily by the MCP tool and the outbox drop above.
   let alarmsHub: AlarmsHub | undefined;
+  // The voice mode's speech (§24.6): built with the channels in step 8b, stopped first
+  // on shutdown — a running synthesis is a child process.
+  let speechHub: SpeechHub | undefined;
   try {
     // 7. agent-plane core (§8.1): MCP, identity-bound (§8.6). Gated by server.mcp;
     //    mcp:false → no /mcp mount, only operator-plane/channels. No listener yet —
@@ -1512,6 +1520,22 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       dir: join(location.configDir, "webchat", "prompts"),
     });
 
+    // The voice mode (§24, FR-224/FR-227): only with a `voice` block. The command is
+    // checked NOW — an answer that stays mute is a bad place to learn about a typo.
+    const voice = config.voice;
+    if (voice !== undefined) {
+      assertTtsCommand(voice.tts);
+      const format = voice.tts.format ?? VOICE_DEFAULT_FORMAT;
+      speechHub = new SpeechHub({
+        synthesize: (text, lang, signal) => runTts(voice.tts, text, lang, { signal }),
+        format,
+        mime: TTS_MIME[format],
+        maxChars: voice.tts.maxChars ?? VOICE_DEFAULT_MAX_CHARS,
+        store: (bytes, hint) => blobs.write(bytes, hint),
+        warn: (text) => void process.stderr.write(`muxeon: warning: ${redactText(text)}\n`),
+      });
+    }
+
     channelsHandle = await wireChannels({
       channels: config.channels,
       router,
@@ -1520,6 +1544,15 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       prompts: promptStore,
       ...(reactionsHub !== undefined ? { reactions: reactionsHub } : {}),
       alarms: alarmsHub,
+      ...(speechHub !== undefined
+        ? {
+            voice: {
+              speech: speechHub,
+              assetsDir: voiceAssetsDir(location.configDir),
+              vocabulary: voice?.vocabulary ?? [],
+            },
+          }
+        : {}),
       usersOf: (channel) =>
         bindingsOf(channel).map((runtime) => ({
           name: runtime.name,
@@ -1777,12 +1810,18 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
                 }
               },
             ]),
+        // Speech of pruned messages goes with them (§24.6.3) — after the history prune
+        // above, before the blob GC that then drops the audio.
+        ...histories.map((history) => async (): Promise<void> => {
+          for (const peer of await history.peers()) await speechHub?.compact(history, peer);
+        }),
         ...exchangeSweeps,
       ],
       extraRefFiles: async () =>
         (
           await Promise.all([
             ...histories.map((history) => history.listFiles()),
+            ...histories.map((history) => speechHub?.listFiles(history) ?? []),
             transportLog.listFiles(),
           ])
         ).flat(),
@@ -2016,6 +2055,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     }
   } catch (error) {
     abort.abort(); // stop the dispatcher/egress loops started above
+    await speechHub?.stop();
     if (channelsHandle !== undefined) await channelsHandle.stop();
     if (federationHandle !== undefined) await federationHandle.stop();
     if (scheduler !== undefined) await scheduler.stop();
@@ -2058,6 +2098,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     status: (name) => agents.get(name)?.state.status,
     stop: async () => {
       abort.abort();
+      await speechHub?.stop(); // a running synthesis is a child process (§24.6.1)
       if (tokenSampler !== undefined) await tokenSampler.stop(); // final token flush (§12.8)
       if (reactionUsage !== undefined) await reactionUsage.flush(); // Recent order (§19.8)
       await channels.stop();

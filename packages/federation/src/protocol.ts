@@ -8,7 +8,12 @@
 // not a protocol detail: message delivery survives a dead link, status
 // knowledge does not.
 
-import type { FederatedActorType, SignalKind, StatusProjection } from "@muxeon/core";
+import {
+  type FederatedActorType,
+  type SignalKind,
+  type StatusProjection,
+  isLanguageTag,
+} from "@muxeon/core";
 import type { FederationReceiptCode, LinkRecord } from "@muxeon/orchestrator";
 
 /** Protocol version (§18.7): a mismatch is link-down with a clear log, not a guess.
@@ -66,6 +71,8 @@ export interface WireEnvelope {
   readonly ts: number;
   readonly payload: unknown;
   readonly replyTo?: string;
+  /** Voice-mode modifier (§24.5); an older peer drops it and delivers plain text. */
+  readonly voice?: { readonly lang: string };
   readonly hops: number;
 }
 
@@ -162,6 +169,7 @@ export function toWireFrame(record: LinkRecord, wireName: (name: string) => stri
       ts: record.ts,
       payload: record.payload,
       ...(record.replyTo !== undefined ? { replyTo: record.replyTo } : {}),
+      ...(record.voice !== undefined ? { voice: record.voice } : {}),
       hops: record.fed.hops,
     },
   };
@@ -181,6 +189,7 @@ export function toLinkRecord(frame: LinkFrame): { record: LinkRecord; ackRef: st
         ts: e.ts,
         payload: e.payload,
         ...(e.replyTo !== undefined ? { replyTo: e.replyTo } : {}),
+        ...(isLanguageTag(e.voice?.lang) ? { voice: { lang: e.voice.lang } } : {}),
         fed: { to: e.to, hops: e.hops },
       },
     };

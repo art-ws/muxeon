@@ -7,3 +7,6 @@ export * from "./history";
 export * from "./ports";
 export * from "./prompts";
 export * from "./reactions";
+export * from "./speakable";
+export * from "./speech";
+export * from "./voice-assets";

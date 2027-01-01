@@ -40,6 +40,26 @@ describe("link wire codec (§18.7)", () => {
     expect(inbound?.record).toMatchObject({ from: "alexander", fed: { to: "dev", hops: 0 } });
   });
 
+  test("the voice mark crosses the link; a malformed one is dropped, not delivered (§24.5)", () => {
+    const record: LinkRecord = {
+      id: "v1",
+      from: "alex",
+      to: "dev@b",
+      kind: "message",
+      ts: 7,
+      payload: "hi",
+      voice: { lang: "ru" },
+      fed: { to: "dev", hops: 0 },
+    };
+    const frame = parseFrame(JSON.stringify(toWireFrame(record, wireName)));
+    expect(toLinkRecord(frame as never)?.record.voice).toEqual({ lang: "ru" });
+    const evil = JSON.parse(JSON.stringify(frame)) as { envelope: { voice: unknown } };
+    for (const voice of [{ lang: "--out" }, { lang: 1 }, "ru", null]) {
+      evil.envelope.voice = voice;
+      expect(toLinkRecord(evil as never)?.record).not.toHaveProperty("voice");
+    }
+  });
+
   test("a transit FQN from passes through unaliased (§18.4)", () => {
     const record: LinkRecord = {
       id: "t1",

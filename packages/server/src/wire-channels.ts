@@ -39,6 +39,7 @@ import {
   type WebchatLifecycle,
   type WebchatPorts,
   type WebchatUserOptions,
+  type WebchatVoice,
 } from "@muxeon/webchat";
 import { buildInfo } from "./build-info";
 
@@ -65,6 +66,8 @@ export interface ConnectorDeps {
   readonly reactions?: ReactionsHub;
   /** The alarm hub (§22, FR-202…FR-205); absent ⇒ no alarm surface. */
   readonly alarms?: AlarmsHub;
+  /** The voice mode (§24); absent ⇒ the panel offers none of it. */
+  readonly voice?: WebchatVoice;
   /** The prompt library store (§20, FR-183/FR-184); absent ⇒ the rack is off. */
   readonly prompts?: PromptStore;
 }
@@ -125,6 +128,8 @@ export interface WireChannelsOptions {
   readonly reactions?: ReactionsHub;
   /** Server-wide alarm hub (§22) — each panel attaches its sockets to it. */
   readonly alarms?: AlarmsHub;
+  /** The voice mode (§24, FR-224/FR-227) — one synthesis queue for the whole server. */
+  readonly voice?: WebchatVoice;
   /**
    * Server-wide prompt library (§20, FR-183/FR-184) — one store keyed by owner, so
    * every panel user gets their own rack out of the same instance.
@@ -177,6 +182,7 @@ export async function wireChannels(options: WireChannelsOptions): Promise<Channe
       ...(lifecycle !== undefined ? { lifecycle } : {}),
       ...(options.reactions !== undefined ? { reactions: options.reactions } : {}),
       ...(options.alarms !== undefined ? { alarms: options.alarms } : {}),
+      ...(options.voice !== undefined ? { voice: options.voice } : {}),
       ...(options.prompts !== undefined ? { prompts: options.prompts } : {}),
       ...(users.length > 0 ? { users } : {}),
       ...(identity !== undefined ? { identity } : {}),
@@ -388,6 +394,7 @@ function defaultConnectorFactory(config: ChannelConfig, deps: ConnectorDeps): Ch
       ...(deps.lifecycle !== undefined ? { lifecycle: deps.lifecycle } : {}),
       ...(deps.reactions !== undefined ? { reactions: deps.reactions } : {}),
       ...(deps.alarms !== undefined ? { alarms: deps.alarms } : {}),
+      ...(deps.voice !== undefined ? { voice: deps.voice } : {}),
       ...(deps.prompts !== undefined ? { prompts: deps.prompts } : {}),
       ...(bind !== undefined ? { bind } : {}),
       ...(basePath !== undefined ? { basePath } : {}),

@@ -124,6 +124,11 @@ export class HistoryStore {
     this.#newId = options.newId ?? (() => crypto.randomUUID());
   }
 
+  /** Where this user's pair files live — the speech sidecar sits beside them (§24.6.3). */
+  get dir(): string {
+    return this.#dir;
+  }
+
   /** The peer (agent) side of a record: the non-operator participant. */
   peerOf(record: Signal): string {
     return record.from === this.#operator ? record.to : record.from;

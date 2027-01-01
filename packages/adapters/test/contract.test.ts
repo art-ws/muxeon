@@ -439,3 +439,36 @@ describe("who counts as having chosen the quote (T294)", () => {
     }
   });
 });
+
+describe("voice mode line (§24.5, FR-223)", () => {
+  const voice = { lang: "ru" };
+  const ctx = (replyVia?: "mcp") => ({
+    messageFile: "/x/inbox/abc-123/message.json",
+    ...(replyVia !== undefined ? { replyVia } : {}),
+  });
+
+  test("one line after the attribution, before the payload — in every shape", () => {
+    for (const text of [
+      defaultRender(msg({ voice })),
+      makeDefaultRender()(msg({ voice }), ctx()),
+      makeDefaultRender()(msg({ voice }), ctx("mcp")),
+    ]) {
+      const lines = text.split("\n");
+      expect(lines[0]).toStartWith("[muxeon] from=researcher");
+      expect(lines[1]).toStartWith("[voice mode: the user DICTATED this message");
+      expect(lines[2]).toBe("hello");
+    }
+  });
+
+  test("the reply contract is exactly the one of a typed message (§10.29)", () => {
+    for (const via of [undefined, "mcp"] as const) {
+      const typed = makeDefaultRender()(msg(), ctx(via)).split("\n");
+      const spoken = makeDefaultRender()(msg({ voice }), ctx(via)).split("\n");
+      expect(spoken.toSpliced(1, 1)).toEqual(typed);
+    }
+  });
+
+  test("raw stays verbatim", () => {
+    expect(renderRaw(msg({ voice }))).toBe("hello");
+  });
+});
