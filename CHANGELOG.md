@@ -1,3 +1,21 @@
+## [0.1.33](https://github.com/art-ws/muxeon/compare/v0.1.32...v0.1.33) (2027-01-01)
+
+
+### Changes
+
+* **T379:** voice mode, server side — dictated messages, answers read aloud
+
+  The voice mode (§24) duplicates a text chat with speech and never replaces it: only text travels. A message may carry `voice: {lang}`; the agent's render then says that it was dictated and will be read aloud, and the answer to it is synthesized AFTER delivery by a command from the config (`voice.tts`) — argv without a… ([a87358b](https://github.com/art-ws/muxeon/commit/a87358b1e6276fb8631cc35885dc5256cf7aa575))
+* **T380:** voice mode, recognition in the browser — engine, threads, end of a message
+
+  Speech is recognized in a Web Worker by tinyasr, behind one small module ("sound in, events out"); an AudioWorklet brings the microphone down to 16 kHz with a proper low-pass. The sound never leaves the browser. ([74df505](https://github.com/art-ws/muxeon/commit/74df505a9cf3d9fb2a13d4e6d44e440b04f28378))
+* **T381:** voice mode in the panel — the line, the spoken answers, the settings block
+
+  One button in an agent's chat turns the composer into a voice line: what it hears, a countdown ring on the send button, one main action and "×". Clicking the text corrects it in the ordinary composer; a refused message comes back there with the reason. ([543e2c8](https://github.com/art-ws/muxeon/commit/543e2c892a54bc61e8da131ebca4852420e9321b))
+* **T383:** the sentence being read aloud is highlighted; tts-say no longer stops at <word>
+
+  The timing comes from the sound itself, recognized in the browser, so no synthesis command has to report it. A long answer scrolls along until the person scrolls. ([c458c13](https://github.com/art-ws/muxeon/commit/c458c133655ac2c4c9ee4c7e94de98dc7ecc7765))
+
 ## [0.1.32](https://github.com/art-ws/muxeon/compare/v0.1.31...v0.1.32) (2026-11-02)
 
 
