@@ -36,6 +36,21 @@ if (!result.success) {
   process.exit(1);
 }
 
+// The voice mode's own threads (§24.4): a Worker and an AudioWorklet load a file each, so
+// both are entries with stable names — and without shared chunks, which a worklet cannot
+// import everywhere.
+const threads = await Bun.build({
+  entrypoints: [join(root, "src", "voice-worker.ts"), join(root, "src", "voice-worklet.ts")],
+  outdir: join(dist, "assets"),
+  target: "browser",
+  minify: true,
+  naming: "[name].[ext]",
+});
+if (!threads.success) {
+  for (const log of threads.logs) console.error(log);
+  process.exit(1);
+}
+
 await cp(join(root, "index.html"), join(dist, "index.html"));
 await cp(join(root, "src", "styles.css"), join(dist, "assets", "styles.css"));
 // KaTeX stylesheet + fonts (FR-99): katex.min.css references ./fonts/* relatively,
