@@ -1,3 +1,12 @@
+## [0.1.36](https://github.com/art-ws/muxeon/compare/v0.1.35...v0.1.36) (2027-01-02)
+
+
+### Changes
+
+* **T390:** the panel on a phone and one look for both
+
+  A window up to 720px wide gets a layout of its own: the list, a chat and a page each take the whole screen, menus rise from the bottom edge, and the ‹ button, the browser's back and the gesture do the same thing. ([6003ead](https://github.com/art-ws/muxeon/commit/6003eadb2ed2eb5f300ab82213b6d8b6ee4780c0))
+
 ## [0.1.35](https://github.com/art-ws/muxeon/compare/v0.1.34...v0.1.35) (2027-01-02)
 
 
