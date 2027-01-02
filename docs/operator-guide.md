@@ -240,7 +240,15 @@ An administrator of the panel (`role: "admin"`) can change any setting; the chan
 into the runtime file only. Nobody else can: not other users, not agents, not the
 password-less `/admin` plane.
 
-**Applying** restarts the server inside its own process — well under a second on an idle
+**At once, without a restart** (FR-252): display names, colors, groups and tags of agents
+and people, `topology`, `commandGrants`, `sessionGrants`, `reactions`, the message limits
+(`wipLimit` of an agent and of the server), and the limits of `schedules` and `alarms`.
+Running turns go on and nobody is waited for; open panels follow by themselves. A removed
+connection is closed from that moment: an answer on its way over it is not delivered any
+more, and an open console of that agent closes. Messages already in a queue stay there.
+
+**Everything else** restarts the server inside its own process, and so does a batch with at
+least one such setting — well under a second on an idle
 instance. Agents' tmux sessions, queues, history and logins survive; the panel reconnects.
 If an agent is in the middle of a turn you choose: *wait* (new messages stay queued until
 it finishes) or *now* (its turn is cut short and the message is sent to it again).
@@ -648,7 +656,7 @@ failed/   render/inject errors (requeue-able)
 | Agent stuck `busy` | The turn never finished (no per-message timeout in baseline) — `muxeon kill <agent>` then `restart`; the in-flight message is re-sent. |
 | Operator gets no replies | `muxeon channels` — `pending` means the connector has not registered its deliver port; for telegram the bot cannot initiate: write to it once first. |
 | Message sits in `pending/` | Recipient down or busy — queues drain on idle; `muxeon queues peek` to confirm. |
-| "no topology edge" errors | Add the edge in `topology` and restart the server (config is read at boot). |
+| "no topology edge" errors | Add the edge in `topology`: in the panel it works at once (§2.2); after an edit of the file by hand, restart the server or apply it in the panel. |
 | A routine never fires | `muxeon routines get <owner> <id>` — check `enabled`, `tz`, and that the owner directory name is a configured agent. |
 
 ## 8. Web panel (`webchat`, §12)

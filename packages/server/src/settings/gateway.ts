@@ -168,6 +168,7 @@ async function check(host: ServerHost, body: SettingsRequest["body"]): Promise<R
     notes: draft.notes,
     diff: draft.diff,
     busy: host.server.busy(),
+    live: names.length === 0 && host.isLive(loaded, draft),
     staleSessions: host.staleSessions(draft),
   });
 }
@@ -195,7 +196,7 @@ async function apply(
   return {
     status: 202,
     body: {
-      status: host.apply(changes, draft, revision, user, body?.wait !== false),
+      status: host.apply(changes, loaded, draft, user, body?.wait !== false),
       accessMoves:
         draft.config !== undefined && accessMoves(host.server.config, draft.config, user),
     },

@@ -15,9 +15,14 @@ export type CommandGrantsMap = Readonly<
 export const COMMAND_WILDCARD = "*";
 
 export class CommandGrants {
-  readonly #map: CommandGrantsMap;
+  #map: CommandGrantsMap;
 
   constructor(map: CommandGrantsMap = {}) {
+    this.#map = map;
+  }
+
+  /** Other grants from now on, for everyone who holds these (§26.7, FR-252). */
+  replace(map: CommandGrantsMap = {}): void {
     this.#map = map;
   }
 

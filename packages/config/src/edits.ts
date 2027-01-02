@@ -109,17 +109,27 @@ export function readAt(tree: Tree, address: string): unknown {
 }
 
 /** The described field an address lies in: for `…/env/KEY` — `env`. */
-export function fieldAt(tree: Tree, address: string): Field | undefined {
+export const fieldAt = (tree: Tree, address: string): Field | undefined =>
+  fieldsAt(tree, address).at(-1);
+
+/** Can a running server take this change over without a restart (§26.7, FR-252)? */
+export const isLive = (tree: Tree, address: string): boolean =>
+  fieldsAt(tree, address).some((field) => field.live === true);
+
+/** The described fields an address passes through, the outermost first. */
+function fieldsAt(tree: Tree, address: string): Field[] {
   let shape: NodeShape = CONFIG_REGISTRY;
   let value: unknown = tree;
-  let found: Field | undefined;
+  const found: Field[] = [];
   for (const part of splitAddress(address)) {
     if (shape?.kind === "keyed") {
       value = findRecord(shape, value, part);
       shape = itemShape(shape, value);
       continue;
     }
-    if (shape?.kind === "object" && Object.hasOwn(shape.fields, part)) found = shape.fields[part];
+    if (shape?.kind === "object" && Object.hasOwn(shape.fields, part)) {
+      found.push(shape.fields[part] as Field);
+    }
     shape = childOf(shape, part);
     value = isDict(value) ? value[part] : undefined;
   }

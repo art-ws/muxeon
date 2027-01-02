@@ -36,7 +36,14 @@ import { RecordList, RecordPage } from "./records";
 /** The draft outlives the page: looking something up in a chat must not lose it. */
 let kept: Draft = EMPTY;
 
-const NO_CHECK: CheckResult = { problems: [], notes: [], diff: [], busy: [], staleSessions: [] };
+const NO_CHECK: CheckResult = {
+  problems: [],
+  notes: [],
+  diff: [],
+  busy: [],
+  live: false,
+  staleSessions: [],
+};
 const LISTS = ["agents", "groups", "users", "channels", "imports"];
 
 export default function AdminPage(props: {
@@ -200,6 +207,7 @@ export function AdminEditor(props: {
       if (started.accessMoves) setNewAddress(movedPanel(settings, result.merged));
       setStatus(started.status);
       onError(undefined);
+      if (!isMoving(started.status)) ended(started.status);
     } catch (cause) {
       onError(cause instanceof Error ? cause.message : String(cause));
       await reload();

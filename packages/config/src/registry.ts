@@ -129,6 +129,8 @@ export interface FieldMeta {
   readonly session?: true;
   /** Lives in the static file only (§26.2). */
   readonly staticOnly?: true;
+  /** A running server takes it over, with everything inside it (§26.7, FR-252). */
+  readonly live?: true;
 }
 
 export type Field = FieldMeta & { readonly shape: Shape };
@@ -237,13 +239,20 @@ const title: Field = {
   help: "Shown instead of the name",
   shape: text,
   simple: true,
+  live: true,
 };
-const color: Field = { label: "Color", shape: { kind: "color" }, simple: true };
-const group: Field = { label: "Group", shape: { kind: "ref", to: "group" }, simple: true };
+const color: Field = { label: "Color", shape: { kind: "color" }, simple: true, live: true };
+const group: Field = {
+  label: "Group",
+  shape: { kind: "ref", to: "group" },
+  simple: true,
+  live: true,
+};
 const tags: Field = {
   label: "Tags",
   help: "A message to a tag reaches everyone who carries it",
   shape: { kind: "list", item: text },
+  live: true,
 };
 
 const agent = objectOf<AgentConfig>({
@@ -290,6 +299,7 @@ const agent = objectOf<AgentConfig>({
     label: "Messages waiting at most",
     help: "0 means no limit; default: the server's limit",
     shape: int(0),
+    live: true,
   },
   group,
   tags,
@@ -567,6 +577,7 @@ const server = objectOf<ServerConfig>({
     help: "Per agent; 0 means no limit",
     shape: int(0),
     default: DEFAULT_WIP_LIMIT,
+    live: true,
   },
   rendezvous: {
     label: "Return calls",
@@ -636,15 +647,20 @@ const reactions = objectOf<ReactionsConfig>({
 
 const schedules = objectOf<SchedulesConfig>({
   enabled: { label: "On", shape: bool, default: true },
-  maxChainsPerAgent: { label: "Plans per agent", shape: int(1), default: 8 },
-  maxItems: { label: "Steps per plan", shape: int(1), default: 16 },
-  minDelay: { label: "Shortest delay", shape: duration, default: "5s" },
-  maxDelay: { label: "Longest plan", shape: duration, default: "24h" },
-  maxText: { label: "Text size", shape: int(1, undefined, "bytes"), default: 32_768 },
-  idleWait: { label: "Wait for a free agent", shape: duration, default: "60s" },
-  quietWindow: { label: "Silence that counts as done", shape: duration, default: "45s" },
-  quietTimeout: { label: "Wait for silence at most", shape: duration, default: "30m" },
-  catchUpGrace: { label: "Run late steps up to", shape: duration, default: "10m" },
+  maxChainsPerAgent: { label: "Plans per agent", shape: int(1), default: 8, live: true },
+  maxItems: { label: "Steps per plan", shape: int(1), default: 16, live: true },
+  minDelay: { label: "Shortest delay", shape: duration, default: "5s", live: true },
+  maxDelay: { label: "Longest plan", shape: duration, default: "24h", live: true },
+  maxText: { label: "Text size", shape: int(1, undefined, "bytes"), default: 32_768, live: true },
+  idleWait: { label: "Wait for a free agent", shape: duration, default: "60s", live: true },
+  quietWindow: {
+    label: "Silence that counts as done",
+    shape: duration,
+    default: "45s",
+    live: true,
+  },
+  quietTimeout: { label: "Wait for silence at most", shape: duration, default: "30m", live: true },
+  catchUpGrace: { label: "Run late steps up to", shape: duration, default: "10m", live: true },
 });
 
 const alarms = objectOf<AlarmsConfig>({
@@ -653,12 +669,19 @@ const alarms = objectOf<AlarmsConfig>({
     label: "Text size",
     shape: int(1, undefined, "bytes"),
     default: ALARMS_DEFAULT_MAX_TEXT,
+    live: true,
   },
-  maxOptions: { label: "Answer options", shape: int(1), default: ALARMS_DEFAULT_MAX_OPTIONS },
+  maxOptions: {
+    label: "Answer options",
+    shape: int(1),
+    default: ALARMS_DEFAULT_MAX_OPTIONS,
+    live: true,
+  },
   maxOptionLength: {
     label: "Option length",
     shape: int(1, undefined, "characters"),
     default: ALARMS_DEFAULT_MAX_OPTION_LENGTH,
+    live: true,
   },
 });
 
@@ -734,6 +757,7 @@ export const CONFIG_REGISTRY: ObjectShape = objectOf<MuxeonConfig>({
     label: "Connections",
     help: "Who may write to whom",
     simple: true,
+    live: true,
     shape: { kind: "graph" },
   },
   channels: {
@@ -744,6 +768,7 @@ export const CONFIG_REGISTRY: ObjectShape = objectOf<MuxeonConfig>({
   groups: {
     label: "Groups",
     simple: true,
+    live: true,
     shape: {
       kind: "keyed",
       key: "name",
@@ -762,13 +787,15 @@ export const CONFIG_REGISTRY: ObjectShape = objectOf<MuxeonConfig>({
     label: "Commands between agents",
     help: "Who may run which slash commands of whom",
     shape: grants,
+    live: true,
   },
   sessionGrants: {
     label: "Sessions between agents",
     help: "Who may start, stop or restart whom",
     shape: grants,
+    live: true,
   },
-  reactions: { label: "Reactions", shape: reactions, simple: true },
+  reactions: { label: "Reactions", shape: reactions, simple: true, live: true },
   schedules: {
     label: "Plans of agents",
     help: "What agents schedule for themselves",

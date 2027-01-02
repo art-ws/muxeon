@@ -330,3 +330,21 @@ describe("self-chat aggregate (§17.7, FR-128)", () => {
     expect(Object.keys(state.threads)).toEqual(["researcher"]);
   });
 });
+
+describe("reading the peers anew while the panel is open (§26.7, FR-252)", () => {
+  test("the chat on screen keeps its badge, the others follow the server", () => {
+    let state = applyPeers(initialState, [
+      peer("researcher", { unread: 3 }),
+      peer("writer", { unread: 1 }),
+    ]);
+    state = selectPeer(state, "researcher");
+    state = applyPeers(state, [
+      peer("researcher", { unread: 2, title: "Lead" }),
+      peer("writer", { unread: 4 }),
+    ]);
+    expect(state.peers.map(({ title, unread }) => [title, unread])).toEqual([
+      ["Lead", 0],
+      [undefined, 4],
+    ]);
+  });
+});

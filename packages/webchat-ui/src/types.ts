@@ -317,6 +317,8 @@ export type PanelEvent =
       readonly messageId: string;
       readonly reactions: readonly ReactionView[];
     }
+  /** Other settings without a restart (§26.7, FR-252): read anew what the start loaded. */
+  | { readonly type: "settings" }
   | {
       readonly type: "status";
       readonly peer: string;

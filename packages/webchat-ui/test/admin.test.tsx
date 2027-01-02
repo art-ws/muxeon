@@ -129,7 +129,15 @@ describe("the review (§26.7)", () => {
   const review = (over: object): string =>
     renderToStaticMarkup(
       <ReviewBody
-        check={{ problems: [], notes: [], diff: [], busy: [], staleSessions: [], ...over }}
+        check={{
+          problems: [],
+          notes: [],
+          diff: [],
+          busy: [],
+          live: false,
+          staleSessions: [],
+          ...over,
+        }}
         tree={full() as Tree}
         onClose={() => undefined}
         onApply={() => undefined}
@@ -160,6 +168,11 @@ describe("the review (§26.7)", () => {
   test("offers to wait only when somebody is busy, and nothing while there are problems", () => {
     expect(review({})).not.toContain("When they are free");
     expect(review({ busy: ["a"] })).toContain("When they are free");
+    // What the running server takes over waits for nobody (FR-252).
+    const live = review({ busy: ["a"], live: true });
+    expect(live).toContain("Takes effect at once");
+    expect(live).not.toContain("When they are free");
+    expect(live).not.toContain("restarts");
     const blocked = review({ problems: [{ address: "/server/port", message: "required" }] });
     expect(blocked).toMatch(/class="primary-button" disabled/);
   });

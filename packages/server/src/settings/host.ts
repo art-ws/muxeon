@@ -6,6 +6,9 @@
 // The order is what makes it safe: check → note how to undo → write → stop → start. A
 // failure at any step leaves the previous files and the previous server; a crash between
 // the steps is undone by the next start (PendingStore).
+//
+// A change of `live` settings alone needs no other server: the running one takes it over
+// (§26.7, FR-252), between check and undo the same way.
 
 import { rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -22,6 +25,7 @@ import {
   type Tree,
   diffTrees,
   discoverConfig,
+  isLive,
   loadTree,
   maskSecrets,
   processEnv,
@@ -29,7 +33,12 @@ import {
   readLayers,
 } from "@muxeon/config";
 import type { SettingsGateway } from "@muxeon/webchat";
-import { type BootstrapOptions, type MuxeonServer, bootstrap } from "../bootstrap";
+import {
+  type BootstrapOptions,
+  type MuxeonServer,
+  type SettingsSource,
+  bootstrap,
+} from "../bootstrap";
 import { resolveUiDist } from "../wire-channels";
 import {
   type Draft,
@@ -243,17 +252,31 @@ export class ServerHost {
   }
 
   /**
+   * Nothing but settings a running server takes over (§26.7, FR-252)? A secret stored
+   * meanwhile stands behind some other setting, and that one is read at a start only.
+   */
+  isLive({ snapshot }: Loaded, { diff, merged }: Draft): boolean {
+    return (
+      snapshot.secrets === this.#applied?.secrets &&
+      diff.every(({ address }) => isLive(merged, address))
+    );
+  }
+
+  /**
    * Starts applying a draft that has no problems. `wait` lets the busy agents finish
    * first; without it their turns are interrupted and their messages sent again (§10.9).
+   * A `live` change does neither and is over when this returns.
    */
   apply(
     changes: readonly SettingChange[],
+    loaded: Loaded,
     draft: Draft,
-    revision: string,
     user: string,
     wait: boolean,
   ): ApplyStatus {
-    const busy = this.server.busy();
+    const { revision } = loaded.snapshot;
+    const live = this.isLive(loaded, draft);
+    const busy = live ? [] : this.server.busy();
     const job: Job = {
       changes,
       revision,
@@ -267,7 +290,8 @@ export class ServerHost {
       },
     };
     this.#job = job;
-    this.#turn = this.#run(job).catch((error) => this.#dead(error));
+    if (live) this.#takeOver(job, draft);
+    else this.#turn = this.#run(job).catch((error) => this.#dead(error));
     return job.status;
   }
 
@@ -414,6 +438,29 @@ export class ServerHost {
     await this.#swap(job, prepared.loaded, prepared.draft, before);
   }
 
+  /** The running server goes on with the new settings; no turn and no connection ends. */
+  #takeOver(job: Job, draft: Draft): void {
+    const previous = this.#applied as Snapshot;
+    const { server } = this;
+    const { runtime: own, merged, runtimeFile } = server.layers;
+    if (this.read().snapshot.revision !== job.revision) {
+      this.#set(job, { phase: "cancelled", reason: "the settings files have just changed" });
+      return;
+    }
+    if (!this.#write(job, previous, runtimeFile, draft)) return;
+    try {
+      const { snapshot } = this.read();
+      server.reconfigure(this.#sourceOf(snapshot));
+      this.#applied = snapshot;
+    } catch (error) {
+      this.#pending.undo();
+      this.#set(job, { phase: "rolled-back", reason: reasonOf(error) });
+      return;
+    }
+    job.record = () => this.#record(job.user, merged.value, own, draft);
+    this.#finish(job);
+  }
+
   /** Agents start nothing new; the change waits until the last running turn is over. */
   async #waitForIdle(job: Job): Promise<void> {
     this.server.hold(true);
@@ -439,20 +486,9 @@ export class ServerHost {
 
   async #swap(job: Job, loaded: Loaded, draft: Draft, before: MuxeonServer): Promise<void> {
     const previous = this.#applied as Snapshot;
-    const { runtimeFile } = loaded.layers;
     const config = draft.config as NonNullable<Draft["config"]>;
-    try {
-      this.#pending.write({
-        runtimeFile,
-        runtime: previous.files.get(runtimeFile),
-        secrets: previous.secrets,
-      });
-      if (job.changes.length > 0) writeText(runtimeFile, jsonText(draft.runtime));
-    } catch (error) {
-      // The disk is full or read-only: nothing was replaced, the server never stopped.
-      this.#pending.clear();
+    if (!this.#write(job, previous, loaded.layers.runtimeFile, draft)) {
       before.hold(false);
-      this.#set(job, { phase: "cancelled", reason: reasonOf(error) });
       return;
     }
     await this.#stopServer(before);
@@ -478,6 +514,23 @@ export class ServerHost {
       return;
     }
     this.#finish(job);
+  }
+
+  /** Notes how to undo, then writes; false when the disk refused and nothing was replaced. */
+  #write(job: Job, previous: Snapshot, runtimeFile: string, draft: Draft): boolean {
+    try {
+      this.#pending.write({
+        runtimeFile,
+        runtime: previous.files.get(runtimeFile),
+        secrets: previous.secrets,
+      });
+      if (job.changes.length > 0) writeText(runtimeFile, jsonText(draft.runtime));
+      return true;
+    } catch (error) {
+      this.#pending.clear();
+      this.#set(job, { phase: "cancelled", reason: reasonOf(error) });
+      return false;
+    }
   }
 
   #finish(job: Job): void {
@@ -528,15 +581,18 @@ export class ServerHost {
     }
   }
 
-  async #boot(snapshot: Snapshot): Promise<void> {
+  #sourceOf(snapshot: Snapshot): SettingsSource {
     const readFile = snapshotReader(snapshot);
     const { priority } = readLayers(this.location, this.#options.runtime, readFile);
+    return { readFile, env: secretSource(parseSecrets(snapshot.secrets), this.#env, priority) };
+  }
+
+  async #boot(snapshot: Snapshot): Promise<void> {
     this.#server = await bootstrap({
       ...this.#options.boot,
+      ...this.#sourceOf(snapshot),
       configFile: this.location.configFile,
       runtime: this.#options.runtime,
-      env: secretSource(parseSecrets(snapshot.secrets), this.#env, priority),
-      readFile,
       settings: this.#gateway,
     });
     this.#applied = snapshot;

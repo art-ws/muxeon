@@ -156,7 +156,9 @@ export function ConsoleDialog(props: {
       }
       live = false;
       setPhase("ended");
-      setNote(frame.t === "exit" ? tr.current("the session ended") : frame.message);
+      setNote(
+        frame.t === "exit" ? tr.current("the session ended") : tr.current(frame.message ?? ""),
+      );
       socket.close(); // the server leaves the closing to us (§12.9)
     });
     socket.addEventListener("close", () => {

@@ -171,15 +171,19 @@ import { type ChannelRuntime, type ConnectorFactory, wireChannels } from "./wire
 import { type FederationHandle, buildRouterFederation, wireFederation } from "./wire-federation";
 import { type UserRuntime, wireUsers } from "./wire-users";
 
-export interface BootstrapOptions {
+/** Where the settings are read from; the same for a start and for `reconfigure`. */
+export interface SettingsSource {
+  readonly env?: EnvSource;
+  /** Reads the settings files; default fs. A return to earlier settings reads a snapshot. */
+  readonly readFile?: (path: string) => string;
+}
+
+export interface BootstrapOptions extends SettingsSource {
   /** Explicit config path; otherwise convention discovery from startDir (§7.4). */
   readonly configFile?: string;
   readonly startDir?: string;
   /** Command-line ranking of the two settings files (§26.2). */
   readonly runtime?: RuntimeOptions;
-  readonly env?: EnvSource;
-  /** Reads the settings files; default fs. A return to earlier settings reads a snapshot. */
-  readonly readFile?: (path: string) => string;
   /** The settings editor behind the panel (§26.6); absent ⇒ no editor. */
   readonly settings?: SettingsGateway;
   /** Adapter registry; default the built-in (claude). Injectable for tests. */
@@ -271,6 +275,12 @@ export interface MuxeonServer {
   busy(): readonly string[];
   /** Queue root <root> (§5.3). */
   readonly queueRoot: string;
+  /**
+   * Takes over other settings without a restart (§26.7, FR-252). The caller answers for
+   * the difference being `live` ones only — anything else would be read and not applied.
+   * Throws before anything is changed when they do not load.
+   */
+  reconfigure(source: SettingsSource): void;
   stop(): Promise<void>;
 }
 
@@ -330,13 +340,17 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
   // one (below) additionally knows the blob dir, which needs the queue root —
   // which needs the validated config. Same types either way.
   const probeRegistry = options.registry ?? createDefaultRegistry({ stateDir: location.stateDir });
-  const loaded = loadConfigFile(location.configFile, {
-    ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
-    knownAdapterTypes: probeRegistry.types(),
-    ...(options.env !== undefined ? { env: options.env } : {}),
-    ...(options.readFile !== undefined ? { readFile: options.readFile } : {}),
-  });
-  const config = loaded.config;
+  const load = ({ env, readFile }: SettingsSource) =>
+    loadConfigFile(location.configFile, {
+      ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
+      knownAdapterTypes: probeRegistry.types(),
+      ...(env !== undefined ? { env } : {}),
+      ...(readFile !== undefined ? { readFile } : {}),
+    });
+  // Replaced by `reconfigure`: whoever needs a `live` setting reads it from here at the
+  // moment of use, and everything built once holds only what a restart applies (§26.7).
+  let loaded = load(options);
+  let config = loaded.config;
 
   // 2. queue root (§5.3): server.queueDir overrides the default, resolved vs config_dir.
   const root =
@@ -358,7 +372,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     ),
   ];
   const userConfigs: readonly UserConfig[] = config.users ?? [];
-  const userByName = new Map(userConfigs.map((user) => [user.name, user]));
+  let userByName = new Map(userConfigs.map((user) => [user.name, user]));
+  let agentByName = new Map(config.agents.map((agent) => [agent.name, agent]));
   const isUser = (name: string): boolean => userByName.has(name);
   const agentTmuxByName = new Map(config.agents.map((agent) => [agent.name, agent.tmux]));
   const queueKeyOf = (name: string): string | null => {
@@ -372,12 +387,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
   // for a gated agent, or null (EXEMPT) for a `0`-limit agent (a hub set to 0),
   // an operator, or an unknown name — reachability of operators/hub is never
   // throttled. Only agents with a positive cap are gated at route time.
-  const wipLimitByAgent = new Map(
-    config.agents.map((agent) => [agent.name, resolveWipLimit(agent, config.server)]),
-  );
   const wipLimitOf = (name: string): number | null => {
-    const limit = wipLimitByAgent.get(name);
-    return limit !== undefined && limit > 0 ? limit : null;
+    const agent = agentByName.get(name);
+    const limit = agent === undefined ? 0 : resolveWipLimit(agent, config.server);
+    return limit > 0 ? limit : null;
   };
   // Agent pause (§16, FR-116): rehydrate the operator-declared do-not-disturb set
   // from state/paused.json — a declared refusal must not be silently undone by a
@@ -421,13 +434,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
   const topology = new Topology(config.topology);
   // Broadcast resolver (§15.4, FR-110): classifies a `to` as a group/tag and resolves
   // its member agents (hierarchical for groups, carriers for tags). Fed to the router
-  // so a broadcast fans out in the single delivery point. Membership is fixed at boot.
+  // so a broadcast fans out in the single delivery point.
   // Users are equal members of a group/tag (§17.5, FR-130) — they join the same
   // resolver, so a broadcast reaches them as a copy into their pseudo-session.
-  const resolveBroadcast = buildBroadcastResolver(config.groups ?? [], [
-    ...config.agents,
-    ...userConfigs,
-  ]);
+  const broadcastResolver = ({ groups, agents, users }: MuxeonConfig) =>
+    buildBroadcastResolver(groups ?? [], [...agents, ...(users ?? [])]);
+  let broadcast = broadcastResolver(config);
+  const resolveBroadcast: typeof broadcast = (to) => broadcast(to);
   // Presence (§17.5, FR-133): derived from the router's outgoing traffic.
   const presence = new PresenceTracker({
     ttlMs: parseRetainAge(config.server.presenceTtl ?? DEFAULT_PRESENCE_TTL),
@@ -771,7 +784,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       session: agent.tmux,
       state,
       dispatcher,
-      agent,
+      get agent() {
+        return agentByName.get(agent.name) ?? agent;
+      },
       adapter,
     });
     if (autoStart) runs.push(dispatcher.run(abort.signal));
@@ -1034,9 +1049,11 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
                 // badge placed by an agent and one placed by a human are one event with
                 // one set of rules (idempotency, mirroring, notification). Read lazily —
                 // the hub is assembled with the channels, below.
-                ...(reactionsHub !== undefined
-                  ? { reactions: agentReactionPlane(reactionsHub) }
-                  : {}),
+                get reactions() {
+                  return reactionsHub?.enabled === true
+                    ? agentReactionPlane(reactionsHub)
+                    : undefined;
+                },
                 // Alarms (§22.3, FR-202): the caller's own slot, through the same
                 // hub the panel and the outbox drop use. Read lazily — the hub is
                 // assembled with the channels, below.
@@ -1100,8 +1117,6 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
         return 0;
       }
     };
-    const groupByName = new Map((config.groups ?? []).map((g) => [g.name, g]));
-    const allTagNames = [...new Set(config.agents.flatMap((a) => a.tags ?? []))];
     const makePorts = (operator: string): WebchatPorts => ({
       // Peers with a chat (§10.2): agents and — since §17.7 (FR-129) — user peers.
       listPeers: () =>
@@ -1123,16 +1138,13 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
         const neighbors = new Set(topology.neighbors(operator));
         const groups = (config.groups ?? [])
           .filter((g) => neighbors.has(g.name))
-          .map((g) => {
-            const parent = groupByName.get(g.name)?.parent;
-            return {
-              name: g.name,
-              type: "group" as const,
-              ...(parent !== undefined ? { parent } : {}),
-              members: resolveBroadcast(g.name)?.members ?? [],
-            };
-          });
-        const tags = allTagNames
+          .map(({ name, parent }) => ({
+            name,
+            type: "group" as const,
+            ...(parent !== undefined ? { parent } : {}),
+            members: resolveBroadcast(name)?.members ?? [],
+          }));
+        const tags = [...new Set(config.agents.flatMap((a) => a.tags ?? []))]
           .filter((t) => neighbors.has(t))
           .map((t) => ({
             name: t,
@@ -1414,14 +1426,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     //     global frequency counters and the ONE hub both the panel surface and the
     //     agent-plane `react` tool go through. Built here, before the channels, so
     //     the connector can register its socket push into it (§19.6).
-    const reactionCatalog: ReactionCatalog | undefined =
-      config.reactions === undefined
-        ? undefined
-        : {
-            categories: config.reactions.categories ?? [],
-            items: config.reactions.items,
-            recentLimit: config.reactions.picker?.recentLimit ?? REACTIONS_DEFAULT_RECENT_LIMIT,
-          };
+    //     Without a catalog the hub is there and switched off: one may come later (§26.7).
     reactionUsage = new ReactionUsage({
       file: join(location.configDir, "webchat", "reactions-usage.json"),
     });
@@ -1471,31 +1476,32 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       return undefined;
     };
     const usage = reactionUsage;
-    reactionsHub =
-      reactionCatalog === undefined
-        ? undefined
-        : new ReactionsHub({
-            catalog: reactionCatalog,
-            usage,
-            ownerOf: (owner): ReactionOwner | undefined => {
-              const history = panelHistoryOf(owner);
-              return history === undefined
-                ? undefined
-                : { history, reactions: reactionStoreOf(owner) };
-            },
-            // An agent takes turns and keeps no panel log: that is what decides
-            // whether a reaction notifies through the router or through a socket —
-            // and, when BOTH ends are agents, that the journal carries it (§19.13).
-            isAgent: (name) => agents.has(name),
-            agentPairs,
-            route: async (signal) => {
-              const result = await router.route(signal);
-              return result.ok
-                ? { ok: true }
-                : { ok: false, ...(result.code !== undefined ? { code: result.code } : {}) };
-            },
-          });
-    if (reactionsHub !== undefined) await usage.load();
+    reactionsHub = new ReactionsHub({
+      get catalog(): ReactionCatalog {
+        return {
+          categories: config.reactions?.categories ?? [],
+          items: config.reactions?.items ?? [],
+          recentLimit: config.reactions?.picker?.recentLimit ?? REACTIONS_DEFAULT_RECENT_LIMIT,
+        };
+      },
+      usage,
+      ownerOf: (owner): ReactionOwner | undefined => {
+        const history = panelHistoryOf(owner);
+        return history === undefined ? undefined : { history, reactions: reactionStoreOf(owner) };
+      },
+      // An agent takes turns and keeps no panel log: that is what decides
+      // whether a reaction notifies through the router or through a socket —
+      // and, when BOTH ends are agents, that the journal carries it (§19.13).
+      isAgent: (name) => agents.has(name),
+      agentPairs,
+      route: async (signal) => {
+        const result = await router.route(signal);
+        return result.ok
+          ? { ok: true }
+          : { ok: false, ...(result.code !== undefined ? { code: result.code } : {}) };
+      },
+    });
+    await usage.load();
 
     // 8b'. alarms (§22, FR-202…FR-207): ONE slot per agent, ON unless the config
     //      says `enabled: false`. The audience is every human neighbour of the
@@ -1511,10 +1517,12 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     );
     alarmsHub = new AlarmsHub({
       enabled: config.alarms?.enabled ?? true,
-      limits: {
-        maxText: config.alarms?.maxText ?? ALARMS_DEFAULT_MAX_TEXT,
-        maxOptions: config.alarms?.maxOptions ?? ALARMS_DEFAULT_MAX_OPTIONS,
-        maxOptionLength: config.alarms?.maxOptionLength ?? ALARMS_DEFAULT_MAX_OPTION_LENGTH,
+      get limits() {
+        return {
+          maxText: config.alarms?.maxText ?? ALARMS_DEFAULT_MAX_TEXT,
+          maxOptions: config.alarms?.maxOptions ?? ALARMS_DEFAULT_MAX_OPTIONS,
+          maxOptionLength: config.alarms?.maxOptionLength ?? ALARMS_DEFAULT_MAX_OPTION_LENGTH,
+        };
       },
       dir: join(location.configDir, "state", "alarms"),
       isAgent: (name) => agents.has(name),
@@ -1564,7 +1572,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       configDir: location.configDir,
       prompts: promptStore,
       ...(options.settings !== undefined ? { settings: options.settings } : {}),
-      ...(reactionsHub !== undefined ? { reactions: reactionsHub } : {}),
+      reactions: reactionsHub,
       alarms: alarmsHub,
       ...(speechHub !== undefined
         ? {
@@ -2018,18 +2026,21 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     //      command port for a slash, the session port for a lifecycle action.
     //      Authority is NOT the scheduler's: every item is checked against the
     //      self grants at the moment it fires (§10.33, schedules.ts).
-    const scheduleLimits = limitsFromConfig(config.schedules);
     const schedulesEnabled = config.schedules?.enabled !== false;
     schedulePlane = new SchedulePlane({
       store: createFsScheduleStore(location.stateDir),
-      limits: scheduleLimits,
+      get limits() {
+        return limitsFromConfig(config.schedules);
+      },
       enabled: schedulesEnabled,
       isKnownAgent: (name) => config.agents.some((agent) => agent.name === name),
     });
     if (schedulesEnabled && (options.startRoutines ?? true)) {
       scheduleTick = startSchedules({
         store: createFsScheduleStore(location.stateDir),
-        limits: scheduleLimits,
+        get limits() {
+          return limitsFromConfig(config.schedules);
+        },
         log: (line) => process.stderr.write(`muxeon: ${line}\n`),
         // An internal slash (§16.5, FR-198) is executed by Muxeon and types
         // nothing, so it needs neither the control lane nor an idle session —
@@ -2102,14 +2113,20 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       : undefined;
 
   return {
-    config,
-    layers: loaded.layers,
+    get config() {
+      return config;
+    },
+    get layers() {
+      return loaded.layers;
+    },
     router,
     agents,
     channels: channels.channels,
     users: usersHandle?.users ?? new Map(),
     presence,
-    warnings: loaded.warnings,
+    get warnings() {
+      return loaded.warnings;
+    },
     ...(agentPlane !== undefined ? { agentPlane } : {}),
     adminUrl: liveSurface.adminUrl,
     adminFetch,
@@ -2127,6 +2144,22 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
         .filter((agent) => agent.state.status === "busy")
         .map((agent) => agent.name),
     queueRoot: root,
+    reconfigure: (source) => {
+      const next = load(source);
+      const nextBroadcast = broadcastResolver(next.config);
+      // Nothing below fails or waits: nobody sees half of the change (§10.38).
+      loaded = next;
+      config = next.config;
+      agentByName = new Map(config.agents.map((agent) => [agent.name, agent]));
+      userByName = new Map((config.users ?? []).map((user) => [user.name, user]));
+      broadcast = nextBroadcast;
+      topology.replace(config.topology);
+      commandGrants.replace(config.commandGrants);
+      sessionGrants.replace(config.sessionGrants);
+      for (const { connector } of channels.channels.values()) {
+        if (connector instanceof WebchatConnector) connector.settingsChanged();
+      }
+    },
     stop: async () => {
       abort.abort();
       await speechHub?.stop(); // a running synthesis is a child process (§24.6.1)

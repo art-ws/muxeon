@@ -150,9 +150,14 @@ export function applyPeers(
   // across refetches; a peer first seen busy starts counting from this fetch.
   return {
     ...state,
-    peers: peers.map((info) => {
+    peers: peers.map((fresh) => {
+      const previous = state.peers.find((known) => known.name === fresh.name);
+      // A refetch must not bring back the badge of the chat on screen.
+      const info =
+        previous !== undefined && fresh.name === state.selected
+          ? { ...fresh, unread: previous.unread }
+          : fresh;
       if (info.status !== "busy") return info;
-      const previous = state.peers.find((known) => known.name === info.name);
       const since =
         previous?.status === "busy" && previous.busySince !== undefined ? previous.busySince : now;
       return { ...info, busySince: since };

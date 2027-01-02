@@ -77,6 +77,7 @@ export function ReviewBody(props: ReviewProps): React.JSX.Element {
   const t = useT();
   const { check, tree } = props;
   const blocked = check.problems.length > 0;
+  const busy = check.live ? [] : check.busy;
   return (
     <div className="admin-review">
       <h2>{t("Changes")}</h2>
@@ -99,18 +100,20 @@ export function ReviewBody(props: ReviewProps): React.JSX.Element {
       )}
       {!blocked && (
         <p className="settings-note">
-          {check.busy.length > 0
-            ? `${t("Busy now")}: ${check.busy.join(", ")}. ${t(
-                "“Now” cuts their work short, and they get the message again",
-              )}`
-            : t("The server restarts; agents keep running, the panel reconnects by itself")}
+          {check.live
+            ? t("Takes effect at once; nobody's work is interrupted")
+            : busy.length > 0
+              ? `${t("Busy now")}: ${busy.join(", ")}. ${t(
+                  "“Now” cuts their work short, and they get the message again",
+                )}`
+              : t("The server restarts; agents keep running, the panel reconnects by itself")}
         </p>
       )}
       <span className="admin-buttons">
         <button type="button" className="ghost-button" onClick={props.onClose}>
           {t("Back")}
         </button>
-        {check.busy.length > 0 && (
+        {busy.length > 0 && (
           <button
             type="button"
             className="ghost-button danger"
@@ -126,7 +129,7 @@ export function ReviewBody(props: ReviewProps): React.JSX.Element {
           disabled={blocked}
           onClick={() => props.onApply(true)}
         >
-          {t(check.busy.length > 0 ? "When they are free" : "Apply")}
+          {t(busy.length > 0 ? "When they are free" : "Apply")}
         </button>
       </span>
     </div>

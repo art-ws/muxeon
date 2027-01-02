@@ -66,6 +66,8 @@ export interface CheckResult {
   readonly notes: readonly FieldProblem[];
   readonly diff: readonly SettingDiff[];
   readonly busy: readonly string[];
+  /** The running server takes it over: no restart, nobody to wait for (§26.7, FR-252). */
+  readonly live: boolean;
   readonly staleSessions: readonly string[];
 }
 

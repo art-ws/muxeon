@@ -4,11 +4,14 @@ import {
   type Tree,
   addressOf,
   applyChanges,
+  diffTrees,
   dropReferences,
+  isLive,
   readAt,
 } from "../src/edits";
 import { combine } from "../src/merge";
 import type { ConfigPriority } from "../src/schema";
+import { full } from "./full-config";
 
 const FIXED = {
   name: "team",
@@ -193,5 +196,58 @@ describe("point edits of the runtime file (§26.6, FR-243)", () => {
     expect(addressOf(FIXED, "/agents/1/tmux")).toBe("/agents/ops/tmux");
     expect(addressOf(FIXED, "/channels/0/port")).toBe("/channels/webchat/port");
     expect(addressOf(FIXED, "/topology/dev/0")).toBe("/topology/dev/0");
+  });
+});
+
+describe("what a running server takes over (§26.7, FR-252)", () => {
+  const live = (address: string) => isLive(full() as Tree, address);
+
+  test("labels, membership, connections, rights, limits, reactions — with all inside them", () => {
+    for (const address of [
+      "/agents/a/title",
+      "/agents/a/color",
+      "/agents/a/tags",
+      "/agents/a/wipLimit",
+      "/users/u/group",
+      "/groups/new/parent",
+      "/topology/a",
+      "/commandGrants/a/b",
+      "/sessionGrants/a/b",
+      "/reactions/items/new/emoji",
+      "/server/wipLimit",
+      "/schedules/maxItems",
+      "/alarms/maxText",
+    ]) {
+      expect([address, live(address)]).toEqual([address, true]);
+    }
+  });
+
+  test("not what is built once at a start, and not a new or gone participant", () => {
+    for (const address of [
+      "/agents/a/cwd",
+      "/agents/a/retain/count",
+      "/users/u/role",
+      "/users/u/auth",
+      "/server/port",
+      "/schedules/enabled",
+      "/alarms/enabled",
+      "/voice/vocabulary",
+      "/unknown",
+    ]) {
+      expect([address, live(address)]).toEqual([address, false]);
+    }
+    const before = full() as Tree;
+    const without = (list: "agents" | "users"): Tree => ({
+      ...before,
+      [list]: (before[list] as object[]).slice(1),
+    });
+    for (const after of [without("agents"), without("users")]) {
+      for (const [one, two] of [
+        [before, after],
+        [after, before],
+      ] as const) {
+        expect(diffTrees(one, two).every(({ address }) => isLive(two, address))).toBe(false);
+      }
+    }
   });
 });

@@ -11,7 +11,8 @@ afterEach(async () => {
   await stand?.close();
 });
 
-const title = (value: string) => ({ op: "set", address: "/agents/dev/title", value }) as const;
+/** A setting read at a start only — what a running server takes over is in settings-live. */
+const replyVia = { op: "set", address: "/agents/dev/replyVia", value: "exchange" } as const;
 const send = (to: string, text: string) => stand.call("POST", "/send", { to, text, id: text });
 const pendingFile = (): string => join(stand.dir, "state", "config-pending.json");
 
@@ -20,15 +21,15 @@ describe("applying a change (FR-245)", () => {
     stand = await startStand();
     const fixed = readFileSync(join(stand.dir, "muxeon.config.json"), "utf8");
     const before = stand.host.server;
-    const reply = await stand.apply([title("Lead")]);
+    const reply = await stand.apply([replyVia]);
     expect(reply.status).toBe(202);
     expect(stand.host.status).toMatchObject({ phase: "done", by: "ann", staleSessions: [] });
     expect(stand.host.server).not.toBe(before);
-    expect(stand.runtime()).toEqual({ agents: [{ name: "dev", title: "Lead" }] });
+    expect(stand.runtime()).toEqual({ agents: [{ name: "dev", replyVia: "exchange" }] });
     expect(statSync(stand.runtimeFile).mode & 0o777).toBe(0o600);
     expect(readFileSync(join(stand.dir, "muxeon.config.json"), "utf8")).toBe(fixed);
-    const peers = (await stand.call("GET", "/peers")).body.peers;
-    expect(peers.find((peer: { name: string }) => peer.name === "dev").title).toBe("Lead");
+    expect(stand.host.server.config.agents[0]?.replyVia).toBe("exchange");
+    expect((await stand.call("GET", "/peers")).status).toBe(200);
     expect(existsSync(pendingFile())).toBe(false);
   });
 
@@ -37,7 +38,7 @@ describe("applying a change (FR-245)", () => {
     stand.turns.blocking = true;
     await send("dev", "first");
     await until(() => stand.turns.running > 0);
-    await stand.apply([title("Lead")], { leave: true });
+    await stand.apply([replyVia], { leave: true });
     expect(stand.host.status).toMatchObject({ phase: "waiting", waitingFor: ["dev"] });
     await send("ops", "second");
     await Bun.sleep(100);
@@ -59,7 +60,7 @@ describe("applying a change (FR-245)", () => {
     stand.turns.blocking = true;
     await send("dev", "first");
     await until(() => stand.turns.running > 0);
-    await stand.apply([title("Lead")], { leave: true });
+    await stand.apply([replyVia], { leave: true });
     stand.turns.blocking = false;
     expect((await stand.call("POST", "/config/hurry")).status).toBe(200);
     await stand.settled("done");
@@ -72,7 +73,7 @@ describe("applying a change (FR-245)", () => {
     stand.turns.blocking = true;
     await send("dev", "first");
     await until(() => stand.turns.running > 0);
-    await stand.apply([title("Lead")], { leave: true });
+    await stand.apply([replyVia], { leave: true });
     expect((await stand.call("POST", "/config/apply", { changes: [] })).status).toBe(409);
     expect((await stand.call("POST", "/config/cancel")).status).toBe(200);
     await send("ops", "second");
@@ -86,7 +87,7 @@ describe("applying a change (FR-245)", () => {
     stand.turns.blocking = true;
     await send("dev", "first");
     await until(() => stand.turns.running > 0);
-    await stand.apply([title("Lead")], { leave: true });
+    await stand.apply([replyVia], { leave: true });
     writeFileSync(stand.runtimeFile, '{"name":"by hand"}');
     stand.turns.finish();
     expect(await stand.settled("cancelled")).toMatchObject({
@@ -128,7 +129,7 @@ describe("a change that does not work is undone (FR-246, §10.38)", () => {
     mkdirSync(join(stand.dir, "locked"));
     chmodSync(join(stand.dir, "locked"), 0o500);
     const before = stand.host.server;
-    await stand.apply([title("Lead")]);
+    await stand.apply([replyVia]);
     chmodSync(join(stand.dir, "locked"), 0o700);
     expect(stand.host.status).toMatchObject({ phase: "cancelled" });
     expect(stand.host.server).toBe(before);

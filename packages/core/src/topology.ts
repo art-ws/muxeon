@@ -6,9 +6,15 @@
 export type AdjacencyMap = Readonly<Record<string, readonly string[]>>;
 
 export class Topology {
-  readonly #adjacency = new Map<string, Set<string>>();
+  #adjacency = new Map<string, Set<string>>();
 
   constructor(edges: AdjacencyMap) {
+    this.replace(edges);
+  }
+
+  /** Other edges from now on, for everyone who holds this topology (§26.7, FR-252). */
+  replace(edges: AdjacencyMap): void {
+    this.#adjacency = new Map();
     for (const [node, neighbors] of Object.entries(edges)) {
       const set = this.#ensure(node);
       for (const other of neighbors) {

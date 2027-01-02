@@ -153,7 +153,7 @@ export interface AgentPlaneDeps {
    * only mark a message in a chat it is part of. Absent ⇒ both tools answer
    * REACTIONS_DISABLED rather than pretending an empty palette.
    */
-  readonly reactions?: ReactionPlane;
+  readonly reactions?: ReactionPlane | undefined;
   /**
    * Deferred self-chains (§21.4, FR-190/FR-192): plan work for YOURSELF at a
    * later hour — the only path an agent has to its own pane, and a deferred one.

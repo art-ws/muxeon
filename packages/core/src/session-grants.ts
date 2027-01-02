@@ -33,9 +33,14 @@ export type SessionGrantsMap = Readonly<
 export const SESSION_WILDCARD = "*";
 
 export class SessionGrants {
-  readonly #map: SessionGrantsMap;
+  #map: SessionGrantsMap;
 
   constructor(map: SessionGrantsMap = {}) {
+    this.#map = map;
+  }
+
+  /** Other grants from now on, for everyone who holds these (§26.7, FR-252). */
+  replace(map: SessionGrantsMap = {}): void {
     this.#map = map;
   }
 

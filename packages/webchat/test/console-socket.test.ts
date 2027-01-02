@@ -286,6 +286,32 @@ describe("console socket traffic (§12.9, FR-160)", () => {
     }
   });
 
+  test("a neighbour no more: the console closes with the connection (§26.7, FR-252)", async () => {
+    const fake = fakeConsolePort();
+    let neighbours = ["researcher"];
+    const connector = await started({
+      lifecycle: fake.port,
+      ports: { ...ports, listPeers: () => neighbours },
+    });
+    try {
+      const console = await openConsole(connector, "researcher", await login(connector));
+      await until(() => console.frames.length > 0, "the init frame");
+      connector.settingsChanged();
+      await Bun.sleep(50);
+      expect(fake.state.closed).toBe(0); // still a neighbour: nothing happens to it
+      neighbours = [];
+      connector.settingsChanged();
+      await until(() => console.frames.length > 1, "the last word");
+      expect(JSON.parse(console.frames[1] as string)).toMatchObject({ t: "error" });
+      expect(fake.state.closed).toBe(1);
+      console.socket.send(new TextEncoder().encode("rm\r")); // a client that did not close
+      await Bun.sleep(50);
+      expect(fake.state.typed).toEqual([]);
+    } finally {
+      await connector.stop();
+    }
+  });
+
   test("a dead session answers with an error frame instead of an empty terminal", async () => {
     const fake = fakeConsolePort();
     const connector = await started({ lifecycle: fake.port });

@@ -213,6 +213,17 @@ export function App(): React.JSX.Element {
   // The viewer's role (FR-131), reported up with their identity: the journal is an
   // admin capability, so its shortcut is not offered to a plain user (T291).
   const [role, setRole] = useState<"admin" | "user" | undefined>(undefined);
+  // Both stay the same function for the life of the page: the live feed hangs on them, and
+  // a new one would close its socket and open another on every redraw up here.
+  const onIdentity = useCallback(
+    (name: string | undefined, title?: string, myRole?: "admin" | "user"): void => {
+      setOperator(name);
+      setOperatorTitle(title);
+      setRole(myRole);
+    },
+    [],
+  );
+  const onAuthLost = useCallback((): void => setAuthed(false), []);
   // The pinned toolbar tools (§12.10, FR-174): empty by default, the Settings
   // switches own the set, localStorage keeps it per browser.
   const [tools, setTools] = useState<ReadonlySet<ToolId>>(() => loadToolbar());
@@ -364,13 +375,9 @@ export function App(): React.JSX.Element {
             phone={phone}
             query={query}
             onQuery={setQuery}
-            onIdentity={(name, title, myRole) => {
-              setOperator(name);
-              setOperatorTitle(title);
-              setRole(myRole);
-            }}
+            onIdentity={onIdentity}
             onSurface={onSurface}
-            onAuthLost={() => setAuthed(false)}
+            onAuthLost={onAuthLost}
           />
         ) : (
           <Login
@@ -655,19 +662,45 @@ function Panel(props: {
   const voiceRef = useRef<ReturnType<typeof useVoice> | undefined>(undefined);
   // initial peers + the live feed
   const onIdentity = props.onIdentity;
+  const loadPeers = useCallback((): void => {
+    void api.fetchPeers().then(
+      ({ peers, operator: me, user, role: myRole }) => {
+        for (const peer of peers) peerSet.current.add(peer.name);
+        // In users mode the operator's OWN row rides in `peers` (FR-128) — that is
+        // where their configured title comes from; a legacy panel has no user, so
+        // no title (FR-156).
+        onIdentity(me ?? "operator", peers.find((peer) => peer.name === user)?.title, myRole);
+        // `user` exists only in users mode (§17.2) — that is exactly when there is
+        // a self-chat to mirror into; a legacy panel leaves it undefined.
+        selfName.current = user;
+        setSelf(user);
+        dispatch({ kind: "peers", peers });
+      },
+      () => undefined,
+    ); // a hiccup — the next (re)connect asks again
+  }, [onIdentity]);
+  // Reactions (§19, FR-161/FR-168): are they configured on this server at all?
+  // A 409 (REACTIONS_DISABLED) means no catalog, so no bubble ever draws a trigger.
+  // The picker re-reads the catalog when it opens, because the Recent order moves as
+  // the stand reacts (§19.8).
+  const [reactionsEnabled, setReactionsEnabled] = useState(false);
+  const loadReactions = useCallback((): void => {
+    void api
+      .fetchReactionCatalog()
+      .then((catalog) => setReactionsEnabled(catalog.items.length > 0))
+      .catch(() => setReactionsEnabled(false));
+  }, []);
   useEffect(() => {
-    void api.fetchPeers().then(({ peers, operator: me, user, role: myRole }) => {
-      for (const peer of peers) peerSet.current.add(peer.name);
-      // In users mode the operator's OWN row rides in `peers` (FR-128) — that is
-      // where their configured title comes from; a legacy panel has no user, so
-      // no title (FR-156).
-      onIdentity(me ?? "operator", peers.find((peer) => peer.name === user)?.title, myRole);
-      // `user` exists only in users mode (§17.2) — that is exactly when there is
-      // a self-chat to mirror into; a legacy panel leaves it undefined.
-      selfName.current = user;
-      setSelf(user);
-      dispatch({ kind: "peers", peers });
-    });
+    // Everything an administrator's change may touch (§26.7) — after a restart the feed
+    // reconnects, without one it says so.
+    const load = (): void => {
+      loadPeers();
+      loadReactions();
+      loadAlarms();
+    };
+    loadPeers();
+    loadReactions();
+    let opened = false;
     return api.connectFeed({
       onEvent: (event) => {
         if (event.type === "transport") {
@@ -682,6 +715,7 @@ function Panel(props: {
           applyAlarm(event.agent, event.alarm);
           return;
         }
+        if (event.type === "settings") return load();
         dispatch({ kind: "event", event });
         // …and what the voice mode reads aloud follows the same feed (§24.7)
         if (event.type === "message") voiceRef.current?.onMessage(event.record);
@@ -689,11 +723,13 @@ function Panel(props: {
       },
       onAuthLost: props.onAuthLost,
       onOpen: () => {
-        loadAlarms();
+        if (opened) load();
+        else loadAlarms(); // the rest is on its way since the mount
+        opened = true;
         voiceRef.current?.onReconnect();
       },
     });
-  }, [props.onAuthLost, onIdentity, applyAlarm, loadAlarms]);
+  }, [props.onAuthLost, loadPeers, loadReactions, applyAlarm, loadAlarms]);
 
   // Topics (§23.4, §23.6): an AGENT chat with topics on shows one topic's feed.
   // Which one: the link's, else this pair's last, else the default — checked
@@ -898,17 +934,6 @@ function Panel(props: {
   // only behind an AGENT: a person (§17.7) has no terminal, so the
   // server would reject them — the composer must not offer them at all.
   const openHasConsole = hasConsole(openPeer);
-  // Reactions (§19, FR-161/FR-168): are they configured on this server at all?
-  // One probe at mount — a 409 (REACTIONS_DISABLED) means no catalog, so no bubble
-  // ever draws a trigger. The picker re-reads the catalog when it opens, because
-  // the Recent order moves as the stand reacts (§19.8).
-  const [reactionsEnabled, setReactionsEnabled] = useState(false);
-  useEffect(() => {
-    void api
-      .fetchReactionCatalog()
-      .then((catalog) => setReactionsEnabled(catalog.items.length > 0))
-      .catch(() => setReactionsEnabled(false));
-  }, []);
   const reactionsApi = useMemo<ReactionsApi>(
     () => ({
       enabled: reactionsEnabled,

@@ -145,6 +145,11 @@ export type WebchatEvent =
       readonly messageId: string;
       readonly reactions: readonly ReactionView[];
     }
+  /**
+   * The server took over other settings without a restart (§26.7, FR-252): names, groups,
+   * connections or reactions may differ. A tab reads anew what it loaded at its start.
+   */
+  | { readonly type: "settings" }
   | {
       readonly type: "status";
       readonly peer: string;
@@ -696,6 +701,23 @@ export class WebchatConnector implements ChannelConnector {
     });
   }
 
+  /**
+   * Other settings without a restart (§26.7, FR-252): the tabs read anew, and a console of
+   * somebody who is no longer a neighbour ends — its edge was checked when it opened.
+   * Keystrokes stop here at once, whether or not the browser closes the socket (endConsole).
+   */
+  settingsChanged(): void {
+    for (const [ws, state] of this.#consoles) {
+      const { owner, console: agent } = consoleData(ws) as ConsoleSocketData;
+      const peers = this.#identities.get(owner)?.ports?.listPeers() ?? [];
+      if (peers.includes(agent)) continue;
+      state.attachment?.close();
+      this.#failConsole(ws, "the connection to this agent was removed");
+      this.#consoles.delete(ws);
+    }
+    this.#push({ type: "settings" });
+  }
+
   async stop(): Promise<void> {
     if (this.#pollTimer !== undefined) clearInterval(this.#pollTimer);
     this.#pollTimer = undefined;
@@ -973,13 +995,14 @@ export class WebchatConnector implements ChannelConnector {
   // as and whether the transport journal is available to that role (FR-131).
   async handleSession(req: Request, me: Identity): Promise<Response> {
     const voice = this.#options.voice;
+    const title = me.ports?.peerTitle?.(me.name) ?? me.title;
     // Offered only when the recognizer is installed (§24.8/§24.9).
     const assets = voice === undefined ? undefined : await installedVoiceAssets(voice.assetsDir);
     return json({
       expiresAt: me.sessions.expiresAt(sessionToken(req)),
       user: me.name,
       role: me.role,
-      ...(me.title !== undefined ? { title: me.title } : {}),
+      ...(title !== undefined ? { title } : {}),
       ...(me.isUser ? { selfChat: true } : {}),
       ...(voice !== undefined && assets !== undefined
         ? { voice: { ...assets, vocabulary: voice.vocabulary } }
