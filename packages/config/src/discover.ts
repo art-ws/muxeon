@@ -38,26 +38,29 @@ export interface ConfigLocation {
 export interface DiscoverOptions {
   /** Explicit path from `--config`/positional; used as-is (must exist). */
   readonly explicitPath?: string;
+  /** Nothing is there yet, and that is intended (§26.10): configure from nothing. */
+  readonly init?: boolean;
   /** Where convention search begins (and explicit relative paths resolve); default cwd. */
   readonly startDir?: string;
 }
 
 export function discoverConfig(options: DiscoverOptions = {}): ConfigLocation {
   const startDir = resolve(options.startDir ?? process.cwd());
+  const init = options.init === true;
   return options.explicitPath !== undefined
-    ? locateExplicit(options.explicitPath, startDir)
-    : locateByConvention(startDir);
+    ? locateExplicit(options.explicitPath, startDir, init)
+    : locateByConvention(startDir, init);
 }
 
-function locateExplicit(explicitPath: string, startDir: string): ConfigLocation {
+function locateExplicit(explicitPath: string, startDir: string, init: boolean): ConfigLocation {
   const absolute = isAbsolute(explicitPath) ? explicitPath : resolve(startDir, explicitPath);
-  if (!isFile(absolute)) {
+  if (!isFile(absolute) && !init && !isFile(join(dirname(absolute), RUNTIME_FILE_NAME))) {
     throw new ConfigError(`config file not found at "${absolute}"`);
   }
   return locationFrom(absolute);
 }
 
-function locateByConvention(startDir: string): ConfigLocation {
+function locateByConvention(startDir: string, init: boolean): ConfigLocation {
   const checked: string[] = [];
   let dir = startDir;
   for (;;) {
@@ -68,10 +71,12 @@ function locateByConvention(startDir: string): ConfigLocation {
       // Configured in the panel from nothing (§26.10): the runtime file alone marks it.
       if (isFile(join(dirname(candidate), RUNTIME_FILE_NAME))) return locationFrom(candidate);
     }
+    // `--init` is about this folder: a config further up is another instance's.
+    if (init) return locationFrom(join(startDir, CONFIG_NAMES[0] as string));
     const parent = dirname(dir);
     if (parent === dir) {
       throw new ConfigError(
-        `no config found by convention (looked for ${CONFIG_NAMES.join(", ")} from "${startDir}" upward); checked:\n  ${checked.join("\n  ")}`,
+        `no config found by convention (looked for ${CONFIG_NAMES.join(", ")} from "${startDir}" upward); checked:\n  ${checked.join("\n  ")}\nto set up a new instance in this folder: muxeon --init`,
       );
     }
     dir = parent;
@@ -102,6 +107,10 @@ function isFile(path: string): boolean {
 export interface LaunchArgs {
   readonly configFile?: string;
   readonly runtime: RuntimeOptions;
+  /** Set up from nothing in this folder (§26.10). */
+  readonly init?: boolean;
+  /** Where the first run listens, and the panel after it. */
+  readonly panel?: { readonly port?: number; readonly bind?: string };
 }
 
 /**
@@ -112,6 +121,7 @@ export function parseLaunchArgs(argv: readonly string[]): LaunchArgs {
   const rest: string[] = [];
   const values = new Map<string, string>();
   let enabled: boolean | undefined;
+  let init = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i] as string;
     const flag = VALUE_FLAGS.find((name) => arg === name || arg.startsWith(`${name}=`));
@@ -120,6 +130,7 @@ export function parseLaunchArgs(argv: readonly string[]): LaunchArgs {
       if (value === undefined) throw new ConfigError(`${flag} requires a value`);
       values.set(flag, value);
     } else if (arg === "--no-runtime-config") enabled = false;
+    else if (arg === "--init") init = true;
     else rest.push(arg);
   }
   const configFile = values.get("--config") ?? rest.find((arg) => !arg.startsWith("-"));
@@ -129,8 +140,25 @@ export function parseLaunchArgs(argv: readonly string[]): LaunchArgs {
   if (wanted !== undefined && priority === undefined) {
     throw new ConfigError(`--config-priority must be one of ${CONFIG_PRIORITIES.join(", ")}`);
   }
+  if (init && enabled === false) {
+    throw new ConfigError("--init needs the runtime file: drop --no-runtime-config");
+  }
+  const port = values.get("--panel-port");
+  if (port !== undefined && !(/^\d{1,5}$/.test(port) && Number(port) > 0 && Number(port) < 65536)) {
+    throw new ConfigError("--panel-port must be a port number");
+  }
+  const bind = values.get("--panel-bind");
   return {
     ...(configFile !== undefined ? { configFile } : {}),
+    ...(init ? { init } : {}),
+    ...(port !== undefined || bind !== undefined
+      ? {
+          panel: {
+            ...(port !== undefined ? { port: Number(port) } : {}),
+            ...(bind !== undefined ? { bind } : {}),
+          },
+        }
+      : {}),
     runtime: {
       // Relative to where the command was typed, like the config path itself.
       ...(file !== undefined ? { file: resolve(file) } : {}),
@@ -140,4 +168,10 @@ export function parseLaunchArgs(argv: readonly string[]): LaunchArgs {
   };
 }
 
-const VALUE_FLAGS = ["--config", "--runtime-config", "--config-priority"];
+const VALUE_FLAGS = [
+  "--config",
+  "--runtime-config",
+  "--config-priority",
+  "--panel-port",
+  "--panel-bind",
+];

@@ -108,7 +108,10 @@ function Row(props: {
   const t = useT();
   const { field, address } = props;
   return (
-    <div className={`settings-row admin-row${props.stacked === true ? " stacked" : ""}`}>
+    <div
+      className={`settings-row admin-row${props.stacked === true ? " stacked" : ""}`}
+      data-address={address}
+    >
       <span className="settings-label">
         <span>
           {t(field.label)}
@@ -583,7 +586,7 @@ function ObjectField(props: {
   const t = useT();
   const { field, address } = props;
   return (
-    <fieldset className="admin-group">
+    <fieldset className="admin-group" data-address={address}>
       <legend>{t(field.label)}</legend>
       {field.help !== undefined && <p className="settings-note">{t(field.help)}</p>}
       <ObjectForm shape={props.shape} address={address} />
@@ -620,7 +623,7 @@ function RecordsField(props: {
   const { shape, address, field } = props;
   const records = Array.isArray(value) ? value : [];
   return (
-    <fieldset className="admin-group">
+    <fieldset className="admin-group" data-address={address}>
       <legend>{t(field.label)}</legend>
       {field.help !== undefined && <p className="settings-note">{t(field.help)}</p>}
       {records.map((record: Dict) => {
@@ -628,7 +631,7 @@ function RecordsField(props: {
         const at = joinPointer(address, key);
         const fields = recordShape(shape.item, record);
         return (
-          <details key={key} className="admin-record">
+          <details key={key} className="admin-record" data-address={at}>
             <summary>
               {typeof record.emoji === "string" ? `${record.emoji} ` : ""}
               {key}
@@ -674,7 +677,7 @@ function MapField(props: {
     return shape.value.kind === "either" ? true : "";
   };
   return (
-    <fieldset className="admin-group">
+    <fieldset className="admin-group" data-address={address}>
       <legend>{t(field.label)}</legend>
       {field.help !== undefined && <p className="settings-note">{t(field.help)}</p>}
       <Remarks address={address} shape={{ kind: "object", fields: {} }} />
@@ -683,7 +686,11 @@ function MapField(props: {
         const inner: Field = { label: key, shape: shape.value };
         const nested = ["object", "map"].includes(shape.value.kind);
         return (
-          <div key={key} className={nested ? "admin-nested" : "admin-pair"}>
+          <div
+            key={key}
+            className={nested ? "admin-nested" : "admin-pair"}
+            {...(nested ? {} : { "data-address": at })}
+          >
             {nested ? (
               <FieldView field={inner} address={at} />
             ) : (
@@ -798,15 +805,22 @@ export function AddName(props: {
 
 // ---- connections -------------------------------------------------------------------------
 
-/** Everybody a connection can lead to: participants, groups, servers, names in use. */
+/** Everybody a connection can lead to: participants, groups, tags, servers, names in use. */
 export function useNodes(): readonly string[] {
   const { options, result } = useEditor();
-  const servers = Array.isArray(result.merged.imports) ? result.merged.imports : [];
+  const list = (key: string): readonly { name: string; tags?: unknown }[] => {
+    const value = result.merged[key];
+    return Array.isArray(value) ? value : [];
+  };
+  const tags = [...list("agents"), ...list("users")].flatMap((one) =>
+    Array.isArray(one.tags) ? one.tags.map(String) : [],
+  );
   return [
     ...new Set([
       ...options("participant"),
       ...options("group"),
-      ...servers.map((server: { name: string }) => server.name),
+      ...tags,
+      ...list("imports").map((server) => server.name),
       ...Object.keys(neighbours(result.merged.topology)),
     ]),
   ];

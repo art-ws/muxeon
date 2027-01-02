@@ -253,7 +253,7 @@ export async function wireChannels(options: WireChannelsOptions): Promise<Channe
 //
 // The published layout is checked FIRST because it is unambiguous: if `ui/` sits
 // next to the running bundle, that is the panel that shipped with it.
-function resolveUiDist(): string | undefined {
+export function resolveUiDist(): string | undefined {
   const shipped = join(import.meta.dir, "ui");
   if (existsSync(join(shipped, "index.html"))) return shipped;
   try {

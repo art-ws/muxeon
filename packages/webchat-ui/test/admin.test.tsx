@@ -238,3 +238,12 @@ describe("the page (§26.9, FR-248)", () => {
     expect(page({ secretsInGit: true })).toContain(".gitignore");
   });
 });
+
+describe("connections (§26.9)", () => {
+  test("lead to people, agents, groups and tags", () => {
+    const tree = full();
+    (tree.agents as Record<string, unknown>[])[0] = { name: "a", type: "claude", tags: ["night"] };
+    const html = page({ static: tree as Tree }, { section: "connections" });
+    for (const node of ["u", "a", "b", "g", "night"]) expect(html).toContain(`title="${node}"`);
+  });
+});

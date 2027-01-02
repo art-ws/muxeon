@@ -610,5 +610,21 @@
   "added": "добавится",
   "removed": "удалится",
   "yes": "да",
-  "no": "нет"
+  "no": "нет",
+  "Muxeon is starting…": "Muxeon запускается…",
+  "Step": "Шаг",
+  "Setting up Muxeon": "Настройка Muxeon",
+  "Code from the terminal": "Код из терминала",
+  "You — the administrator": "Ты — администратор",
+  "Password once more": "Пароль ещё раз",
+  "The passwords differ": "Пароли не совпадают",
+  "What to call this server": "Как назвать этот сервер",
+  "Shown at the top of the panel": "Видно вверху панели",
+  "The first agent": "Первый агент",
+  "Without an agent": "Без агента",
+  "Finish": "Готово",
+  "Next": "Дальше",
+  "the code is wrong — it is in the terminal": "Код неверный, он в терминале",
+  "a name and a password are needed": "Нужны логин и пароль",
+  "No agents yet — add the first one": "Агентов пока нет, добавь первого"
 }

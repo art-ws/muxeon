@@ -1186,7 +1186,15 @@ function Panel(props: {
                   )}
                 </main>
               ) : (
-                <main className="chat-pane empty">{t("Select an agent to start chatting")}</main>
+                <main className="chat-pane empty">
+                  {role === "admin" && state.peers.every((peer) => peer.type === "user") ? (
+                    <a href={routeHash({ view: "admin", section: "agents" })}>
+                      {t("No agents yet — add the first one")}
+                    </a>
+                  ) : (
+                    t("Select an agent to start chatting")
+                  )}
+                </main>
               )}
             </div>
           </PromptsContext.Provider>

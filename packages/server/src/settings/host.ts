@@ -8,23 +8,29 @@
 // the steps is undone by the next start (PendingStore).
 
 import { rmSync } from "node:fs";
+import { createServer } from "node:net";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { createDefaultRegistry } from "@muxeon/adapters";
 import {
   type ConfigLocation,
   type EnvSource,
+  type FieldProblem,
   HIDDEN,
   type LaunchArgs,
   type SettingChange,
   type Tree,
   diffTrees,
   discoverConfig,
+  loadTree,
   maskSecrets,
   processEnv,
+  readAt,
   readLayers,
 } from "@muxeon/config";
 import type { SettingsGateway } from "@muxeon/webchat";
 import { type BootstrapOptions, type MuxeonServer, bootstrap } from "../bootstrap";
+import { resolveUiDist } from "../wire-channels";
 import {
   type Draft,
   type Loaded,
@@ -45,6 +51,14 @@ import {
   writeText,
 } from "./files";
 import { createSettingsGateway } from "./gateway";
+import {
+  SETUP_BIND,
+  SETUP_PORT,
+  type SetupInput,
+  SetupServer,
+  isFirstRun,
+  setupChanges,
+} from "./setup";
 
 export type ApplyPhase =
   /** Waiting for the agents in `waitingFor` to finish their turns. */
@@ -82,6 +96,10 @@ export interface HostOptions extends LaunchArgs {
   readonly confirmMs?: number;
   readonly stopTimeoutMs?: number;
   readonly pollMs?: number;
+  /** The first run has a code to type at that address (§26.10) — and again, a new one. */
+  readonly onCode?: (code: string, url: string) => void;
+  /** The built panel; found by itself unless a test says otherwise. */
+  readonly staticDir?: string;
   /** The last resort: neither the new nor the previous settings start. */
   readonly onDead?: (error: unknown) => void;
 }
@@ -113,6 +131,8 @@ export class ServerHost {
   readonly #gateway: SettingsGateway;
   readonly #env: EnvSource;
   readonly #log: (line: string) => void;
+  readonly #configured = Promise.withResolvers<void>();
+  #setup: SetupServer | undefined;
   #server: MuxeonServer | undefined;
   #applied: Snapshot | undefined;
   #job: Job | undefined;
@@ -127,6 +147,7 @@ export class ServerHost {
     this.#env = options.env ?? processEnv;
     this.#log = options.log ?? ((line) => process.stderr.write(`muxeon: ${line}\n`));
     this.location = discoverConfig({
+      ...(options.init !== undefined ? { init: options.init } : {}),
       ...(options.configFile !== undefined ? { explicitPath: options.configFile } : {}),
       ...(options.startDir !== undefined ? { startDir: options.startDir } : {}),
     });
@@ -140,9 +161,23 @@ export class ServerHost {
     if (host.#pending.undo()) {
       host.#log("the last settings change was not completed — the previous settings are back");
     }
-    const { snapshot } = host.read();
-    await host.#boot(snapshot);
+    const { snapshot, layers } = host.read();
+    if (layers.enabled && isFirstRun(layers.merged.value)) host.#openSetup();
+    else {
+      await host.#boot(snapshot);
+      host.#configured.resolve();
+    }
     return host;
+  }
+
+  /** The first run while it lasts (§26.10); undefined for a configured instance. */
+  get setup(): SetupServer | undefined {
+    return this.#setup;
+  }
+
+  /** Settled once the server runs: at once, or when the first run is through. */
+  get configured(): Promise<void> {
+    return this.#configured.promise;
   }
 
   get server(): MuxeonServer {
@@ -281,8 +316,80 @@ export class ServerHost {
     clearTimeout(this.#confirmTimer);
     this.cancel();
     await this.#turn;
+    await this.#setup?.stop();
     await this.#server?.stop();
     this.#server = undefined;
+  }
+
+  // ---- the first run (§26.10) -----------------------------------------------------------
+
+  #openSetup(): void {
+    const { panel = {}, onCode, staticDir = resolveUiDist() } = this.#options;
+    const at = { port: panel.port ?? SETUP_PORT, bind: panel.bind ?? SETUP_BIND };
+    const setup: SetupServer = new SetupServer({
+      ...at,
+      ...(staticDir !== undefined ? { staticDir } : {}),
+      about: () => ({
+        adapters: this.adapterTypes(),
+        folder: this.location.configDir,
+        name: hostname(),
+      }),
+      finish: (input) => this.#finishSetup(setupChanges(input, { ...at, port: setup.port }), input),
+      onCode: (code) => onCode?.(code, setup.url),
+    });
+    this.#setup = setup;
+    setup.start();
+  }
+
+  async #finishSetup(
+    changes: SettingChange[],
+    { admin }: SetupInput,
+  ): Promise<readonly FieldProblem[]> {
+    const loaded = this.read();
+    const merged = loaded.layers.merged.value;
+    const { config } = loadTree(merged, { baseFile: this.location.configFile });
+    // A second instance on one machine is ordinary: the first one has the default port.
+    if (readAt(merged, "/server/port") === undefined && !(await isFree(config.server.port))) {
+      const port = await nextFree(config.server.port + 1, this.setup?.port);
+      changes.push({ op: "set", address: "/server/port", value: port });
+    }
+    const draft = await prepareDraft(loaded, changes, {
+      location: this.location,
+      env: this.#env,
+      adapterTypes: this.adapterTypes(),
+      running: { config, merged },
+      queueRoot: this.location.queueDir,
+    });
+    if (draft.problems.length > 0) return draft.problems;
+    const { runtimeFile, runtime } = loaded.layers;
+    this.#pending.write({
+      runtimeFile,
+      runtime: loaded.snapshot.files.get(runtimeFile),
+      secrets: loaded.snapshot.secrets,
+    });
+    writeText(runtimeFile, jsonText(draft.runtime));
+    this.#turn = this.#leaveSetup(() => this.#record(admin.name, merged, runtime, draft));
+    return [];
+  }
+
+  /** The page has its answer; the same address becomes the panel's. */
+  async #leaveSetup(record: () => void): Promise<void> {
+    await sleep(ANSWER_GRACE_MS);
+    const setup = this.#setup as SetupServer;
+    await setup.stop();
+    try {
+      await this.#boot(this.read().snapshot);
+    } catch (error) {
+      this.#log(`the new settings do not start: ${reasonOf(error)}`);
+      this.#pending.undo();
+      setup.problem = reasonOf(error);
+      if (!this.#stopping) setup.start();
+      return;
+    }
+    this.#setup = undefined;
+    this.#pending.clear();
+    record();
+    this.#configured.resolve();
   }
 
   // ---- the change itself --------------------------------------------------------------
@@ -360,7 +467,8 @@ export class ServerHost {
       await this.#rollBack(job, previous, reasonOf(error));
       return;
     }
-    job.record = () => this.#record(job, before, draft);
+    const { runtime: own, merged } = before.layers;
+    job.record = () => this.#record(job.user, merged.value, own, draft);
     if (accessMoves(before.config, config, job.user)) {
       const ms = this.#options.confirmMs ?? CONFIRM_MS;
       this.#set(job, { phase: "confirming", confirmBy: Date.now() + ms });
@@ -402,17 +510,16 @@ export class ServerHost {
     this.#set(job, { phase: "rolled-back", reason });
   }
 
-  #record(job: Job, before: MuxeonServer, draft: Draft): void {
+  #record(by: string, before: Tree, own: Tree | undefined, draft: Draft): void {
     try {
-      const own = before.layers.runtime;
       if (this.history.list().length === 0) {
         const at = Date.now() - 1;
         this.history.add({ at, changes: [], runtime: own === undefined ? null : hide(own) });
       }
       this.history.add({
         at: Date.now(),
-        by: job.user,
-        changes: diffTrees(before.layers.merged.value, draft.merged),
+        by,
+        changes: diffTrees(before, draft.merged),
         runtime: hide(draft.runtime),
       });
     } catch (error) {
@@ -461,6 +568,22 @@ export class ServerHost {
     this.#log(`neither the new nor the previous settings start: ${reasonOf(error)}`);
     this.#options.onDead?.(error);
   }
+}
+
+/** Can this port be listened on, the way the server does it? */
+function isFree(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const probe = createServer();
+    probe.once("error", () => resolve(false));
+    probe.listen(port, () => probe.close(() => resolve(true)));
+  });
+}
+
+async function nextFree(from: number, taken: number | undefined): Promise<number> {
+  for (let port = from; port < from + 100; port += 1) {
+    if (port !== taken && (await isFree(port))) return port;
+  }
+  throw new Error(`no free port from ${from} on`);
 }
 
 const hide = (tree: Tree): Tree => maskSecrets(tree, HIDDEN);

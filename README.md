@@ -29,12 +29,21 @@ TypeScript monorepo on [bun](https://bun.sh). MIT licensed.
 ## Quick start
 
 ```bash
-# describe your team
+# in an empty folder that will hold the settings — no install, no file to write
+npx @art-ws/muxeon --init
+```
+
+It prints an address and a one-time code. The page behind it creates your login and the
+first agent; everything else — agents, people, connections, channels — is done in the
+panel under **Administration**. Next time, start it there without `--init`.
+
+Prefer a file? Describe the team in `muxeon.config.json` instead; the two can be combined
+([operator guide](docs/operator-guide.md), section 2.1):
+
+```bash
 curl -o muxeon.config.json \
   https://raw.githubusercontent.com/art-ws/muxeon/main/muxeon.config.example.json
-
-# run it straight from npm — no install. The config is found by convention
-# (./muxeon.config.json, then upward), or pass a path / --config
+# found by convention (./muxeon.config.json, then upward), or pass a path / --config
 npx @art-ws/muxeon
 ```
 

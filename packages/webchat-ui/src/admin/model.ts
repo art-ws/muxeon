@@ -294,6 +294,12 @@ export const joinArgs = (args: readonly string[]): string =>
     .map((arg) => (/^[^\s"'\\]+$/.test(arg) ? arg : `"${arg.replace(/(["\\])/g, "\\$1")}"`))
     .join(" ");
 
+/** A CLI is started by its own name, unless told otherwise; "auto" is no program. */
+export function startCommand(type: string, typed: string): string[] {
+  const args = splitArgs(typed);
+  return args.length > 0 || type === "auto" || type === "" ? args : [type];
+}
+
 /** The name a new secret gets: where it belongs, in the style of environment variables. */
 export const secretName = (address: string): string =>
   splitAddress(address)

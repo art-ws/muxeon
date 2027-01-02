@@ -58,9 +58,12 @@ describe("the administration page in Russian (§26.9)", () => {
 
   test("every phrase of the page itself", () => {
     const folder = join(root, "src", "admin");
-    const phrases = readdirSync(folder).flatMap((name) => {
-      const source = readFileSync(join(folder, name), "utf8");
-      return [...source.matchAll(/\bt\(\s*"((?:[^"\\]|\\.)+)"/g)].map((match) => match[1] ?? "");
+    const files = [...readdirSync(folder).map((name) => join(folder, name))];
+    files.push(join(root, "src", "SetupPage.tsx"));
+    const phrases = files.flatMap((file) => {
+      const source = readFileSync(file, "utf8");
+      const said = /\b(?:t\(|input\("\w+",)\s*"((?:[^"\\]|\\.)+)"/g;
+      return [...source.matchAll(said)].map((match) => match[1] ?? "");
     });
     expect(phrases.length).toBeGreaterThan(60);
     expect([...new Set(phrases)].filter((text) => ru[text] === undefined)).toEqual([]);

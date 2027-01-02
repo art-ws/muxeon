@@ -39,7 +39,17 @@ async function launch(argv: readonly string[]): Promise<void> {
     const host = await ServerHost.start({
       ...parseLaunchArgs(argv),
       onDead: () => process.exit(1),
+      onCode: (code, url) =>
+        process.stdout.write(`muxeon: open ${url} and enter the code  ${code}\n`),
     });
+    const onSignal = createShutdownHandler({
+      stop: () => host.stop(),
+      exit: (code) => process.exit(code),
+      warn: (message) => process.stderr.write(`muxeon: warning: ${message}\n`),
+    });
+    process.on("SIGINT", () => onSignal("SIGINT"));
+    process.on("SIGTERM", () => onSignal("SIGTERM"));
+    await host.configured; // the first run (§26.10) takes as long as a person needs
     const { server } = host;
     const summary = layersSummary(server.layers);
     if (summary !== undefined) process.stdout.write(`muxeon: ${summary}\n`);
@@ -71,13 +81,6 @@ async function launch(argv: readonly string[]): Promise<void> {
         `muxeon: ${server.users.size} user(s): ${[...server.users.keys()].join(", ")}\n`,
       );
     }
-    const onSignal = createShutdownHandler({
-      stop: () => host.stop(),
-      exit: (code) => process.exit(code),
-      warn: (message) => process.stderr.write(`muxeon: warning: ${message}\n`),
-    });
-    process.on("SIGINT", () => onSignal("SIGINT"));
-    process.on("SIGTERM", () => onSignal("SIGTERM"));
   } catch (error) {
     process.stderr.write(`muxeon: ${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);

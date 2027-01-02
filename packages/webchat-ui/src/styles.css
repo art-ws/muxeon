@@ -596,6 +596,50 @@ body,
   cursor: default;
 }
 
+/* the first run (§26.10) */
+.login-screen:has(.setup-card) {
+  min-height: 100dvh;
+}
+
+.setup-card {
+  width: min(360px, calc(100vw - 2 * var(--s4)));
+}
+
+.setup-card .settings-note {
+  margin: 0;
+  text-align: center;
+}
+
+.setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  font-size: var(--f2);
+}
+
+.setup-field input {
+  font: inherit;
+  font-size: var(--f4);
+}
+
+.setup-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.setup-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s2);
+}
+
+.login-card .plain {
+  background: none;
+  color: var(--text);
+  font-weight: 400;
+}
+
 .error {
   color: var(--failed);
   margin: 0;

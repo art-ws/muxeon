@@ -20,7 +20,8 @@ const commit = sha.success ? sha.stdout.toString().trim() : "unknown";
 const stamp = `${new Date().toISOString()} (${commit})`;
 
 const result = await Bun.build({
-  entrypoints: [join(root, "src", "main.tsx")],
+  // the panel, and the page of the first run (§26.10) — an entry of its own
+  entrypoints: [join(root, "src", "main.tsx"), join(root, "src", "setup.tsx")],
   outdir: join(dist, "assets"),
   target: "browser",
   minify: true,
@@ -52,6 +53,7 @@ if (!threads.success) {
 }
 
 await cp(join(root, "index.html"), join(dist, "index.html"));
+await cp(join(root, "setup.html"), join(dist, "setup.html"));
 await cp(join(root, "src", "styles.css"), join(dist, "assets", "styles.css"));
 // KaTeX stylesheet + fonts (FR-99): katex.min.css references ./fonts/* relatively,
 // so the fonts sit next to it under assets/. Resolved from the installed package.

@@ -29,6 +29,31 @@ hand-start, `idle` → `down` on a hand-kill), so the panel reflects reality
 without a server restart. The sweep is attach-only — it never starts a session
 itself (bring-up stays `provision`/auto-revive/operator territory).
 
+### 1.1 From nothing (§26.10, FR-250/FR-251)
+
+In an empty folder that is to hold the settings:
+
+```
+muxeon --init
+muxeon: open http://127.0.0.1:8091/ and enter the code  7K4M-Q2XP-9TRD
+```
+
+The page asks for the code, for a login and a password of the administrator, a name of
+the instance and, if you like, the first agent — then the panel opens, and the rest is
+done in **Administration** (section 2.3). No file has to be written by hand. An existing
+but empty config (`{}`) does the same without the flag.
+
+| Switch | What |
+|---|---|
+| `--panel-port <port>` | Where the page and then the panel listen; 8091 by default |
+| `--panel-bind <address>` | The address; only this machine by default. For a server without a screen an ssh tunnel (`ssh -L 8091:127.0.0.1:8091 host`) is safer than opening it |
+
+The page hands over the machine — an agent's command is any program — so the code is
+shown in the terminal only and changes after ten misses; the page is gone once the
+administrator exists; and a damaged `muxeon.runtime.json` stops the start instead of
+opening it. If the default internal port 8080 is taken by another instance, the next free
+one is used and written down.
+
 ## 2. Configuration reference (§7)
 
 ```jsonc
@@ -239,7 +264,7 @@ What Muxeon keeps in `<config_dir>/state/` (all of it readable by its account on
 Edits by hand keep working: the panel notices that a file differs from what is running,
 shows the difference and applies it when you say so.
 
-### 2.3 The administration page (§26.9, FR-248…FR-250)
+### 2.3 The administration page (§26.9, FR-248/FR-249)
 
 **Account menu → Administration** (administrators only): agents, people, connections,
 channels and general settings. Every setting of the configuration is there — the page is

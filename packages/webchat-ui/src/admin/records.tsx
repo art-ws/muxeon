@@ -24,7 +24,7 @@ import {
   TextInput,
   useNodes,
 } from "./fields";
-import { SECTIONS, rootField, splitArgs } from "./model";
+import { SECTIONS, rootField, startCommand } from "./model";
 
 type Dict = Readonly<Record<string, unknown>>;
 
@@ -275,7 +275,7 @@ function AddRecord(props: { root: string; onDone: (key?: string) => void }): Rea
   const ready =
     problem === undefined &&
     name !== "" &&
-    (root !== "agents" || data.kind !== "") &&
+    (root !== "agents" || (data.kind !== "" && startCommand(data.kind, data.command).length > 0)) &&
     (root !== "users" || data.password !== "");
   return (
     <div className="admin-confirm">
@@ -325,7 +325,7 @@ function AddRecord(props: { root: string; onDone: (key?: string) => void }): Rea
               label={t("Start command")}
               mono
               text={data.command}
-              placeholder={data.kind}
+              placeholder={startCommand(data.kind, "").join(" ")}
               commit={(command) => patch({ command })}
             />
           </Line>
@@ -412,14 +412,16 @@ export function newRecord(root: string, name: string, data: NewRecord): SettingC
     { op: "set", address: joinPointer("/topology", name), value: data.neighbours },
   ];
   if (root === "agents") {
-    const command = splitArgs(data.command);
     const value = {
       name,
       type: data.kind,
       tmux: name,
       ...title,
       ...(data.cwd.trim() === "" ? {} : { cwd: data.cwd.trim() }),
-      provision: { command: command.length > 0 ? command : [data.kind], auto: data.auto },
+      provision: {
+        command: startCommand(data.kind, data.command),
+        ...(data.auto ? { auto: true } : {}),
+      },
     };
     return [{ op: "set", address, value }, ...links];
   }
