@@ -8,12 +8,20 @@
 import { existsSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { ConfigError } from "./error";
+import type { RuntimeOptions } from "./layers";
+import { CONFIG_PRIORITIES } from "./schema";
 
 // Convention names, in priority order (§7.4).
 const CONFIG_NAMES = ["muxeon.config.json", join(".muxeon", "config.json")];
 
+/** The settings file Muxeon writes itself (§26.2), next to the static one. */
+export const RUNTIME_FILE_NAME = "muxeon.runtime.json";
+
 export interface ConfigLocation {
-  /** Absolute path to the config file. */
+  /**
+   * Absolute path to the static config file. It may not exist: an instance configured
+   * entirely in the panel has only the runtime file (§26.10).
+   */
   readonly configFile: string;
   /** <config_dir> — the directory of the config file; base for all derived paths. */
   readonly configDir: string;
@@ -57,6 +65,8 @@ function locateByConvention(startDir: string): ConfigLocation {
       const candidate = join(dir, name);
       checked.push(candidate);
       if (isFile(candidate)) return locationFrom(candidate);
+      // Configured in the panel from nothing (§26.10): the runtime file alone marks it.
+      if (isFile(join(dirname(candidate), RUNTIME_FILE_NAME))) return locationFrom(candidate);
     }
     const parent = dirname(dir);
     if (parent === dir) {
@@ -88,22 +98,46 @@ function isFile(path: string): boolean {
   }
 }
 
-/**
- * Extracts the optional config path from launcher args (§7.4):
- * `muxeon <path>`, `muxeon --config <path>`, or `muxeon --config=<path>`.
- * Operator subcommands (kill/restart/…) are layered on in T33.
- */
-export function parseConfigArg(argv: readonly string[]): string | undefined {
-  const args = [...argv];
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === undefined) continue;
-    if (arg === "--config") {
-      const next = args[i + 1];
-      if (next === undefined) throw new ConfigError("--config requires a path argument");
-      return next;
-    }
-    if (arg.startsWith("--config=")) return arg.slice("--config=".length);
-  }
-  return args.find((arg) => !arg.startsWith("-"));
+/** What the command line says about the configuration (§7.4, §26.2). */
+export interface LaunchArgs {
+  readonly configFile?: string;
+  readonly runtime: RuntimeOptions;
 }
+
+/**
+ * Parses the launcher's argv: an optional config path (positional or `--config`) and
+ * the runtime-settings switches. Unknown flags are ignored, as they always were.
+ */
+export function parseLaunchArgs(argv: readonly string[]): LaunchArgs {
+  const rest: string[] = [];
+  const values = new Map<string, string>();
+  let enabled: boolean | undefined;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i] as string;
+    const flag = VALUE_FLAGS.find((name) => arg === name || arg.startsWith(`${name}=`));
+    if (flag !== undefined) {
+      const value = arg === flag ? argv[++i] : arg.slice(flag.length + 1);
+      if (value === undefined) throw new ConfigError(`${flag} requires a value`);
+      values.set(flag, value);
+    } else if (arg === "--no-runtime-config") enabled = false;
+    else rest.push(arg);
+  }
+  const configFile = values.get("--config") ?? rest.find((arg) => !arg.startsWith("-"));
+  const file = values.get("--runtime-config");
+  const wanted = values.get("--config-priority");
+  const priority = CONFIG_PRIORITIES.find((known) => known === wanted);
+  if (wanted !== undefined && priority === undefined) {
+    throw new ConfigError(`--config-priority must be one of ${CONFIG_PRIORITIES.join(", ")}`);
+  }
+  return {
+    ...(configFile !== undefined ? { configFile } : {}),
+    runtime: {
+      // Relative to where the command was typed, like the config path itself.
+      ...(file !== undefined ? { file: resolve(file) } : {}),
+      ...(priority !== undefined ? { priority } : {}),
+      ...(enabled !== undefined ? { enabled } : {}),
+    },
+  };
+}
+
+const VALUE_FLAGS = ["--config", "--runtime-config", "--config-priority"];

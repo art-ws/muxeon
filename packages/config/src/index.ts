@@ -8,3 +8,8 @@ export * from "./schema";
 export * from "./validate";
 export * from "./discover";
 export * from "./load";
+export * from "./registry";
+export * from "./registry-check";
+export * from "./merge";
+export * from "./layers";
+export * from "./mask";

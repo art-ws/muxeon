@@ -77,6 +77,9 @@ export interface ServerConfig {
   readonly rendezvous?: RendezvousConfig;
 }
 
+/** Default `server.port` (§26.3): an empty config must still load. */
+export const DEFAULT_SERVER_PORT = 8080;
+
 /** Default per-agent WIP limit when neither the agent nor the server sets one (FR-104). */
 export const DEFAULT_WIP_LIMIT = 3;
 
@@ -582,6 +585,17 @@ export const VOICE_DEFAULT_MAX_CHARS = 2000;
 
 export type TopologyMap = Readonly<Record<string, readonly string[]>>;
 
+/** Which settings file wins where both set the same thing (§26.2). */
+export const CONFIG_PRIORITIES = ["runtime", "static"] as const;
+export type ConfigPriority = (typeof CONFIG_PRIORITIES)[number];
+
+/** Where the runtime settings live and how they rank (§26.2, FR-239) — static file only. */
+export interface RuntimeConfigBlock {
+  /** Relative to <config_dir>; default `muxeon.runtime.json`. */
+  readonly file?: string;
+  readonly priority?: ConfigPriority;
+}
+
 export interface MuxeonConfig {
   /**
    * Optional human label for this configuration/instance (FR-90, §7.1) — shown in
@@ -590,6 +604,8 @@ export interface MuxeonConfig {
    * it lives at boot, not here).
    */
   readonly name?: string;
+  /** The second settings file (§26.2, FR-239); legal in the static file only. */
+  readonly runtimeConfig?: RuntimeConfigBlock;
   readonly server: ServerConfig;
   readonly agents: readonly AgentConfig[];
   readonly topology: TopologyMap;
@@ -1820,6 +1836,23 @@ function validateUserChannels(value: unknown, path: string): Record<string, User
   return out;
 }
 
+/** runtimeConfig: { file?, priority? } — closed (§26.2, FR-239). */
+export function validateRuntimeConfig(value: unknown, path: string): RuntimeConfigBlock {
+  const obj = requireObject(value, path);
+  rejectUnknown(obj, ["file", "priority"], "runtimeConfig", path);
+  const file = optionalField(obj, "file", path, requireNonEmptyString);
+  const priority = CONFIG_PRIORITIES.find((known) => known === obj.priority);
+  if (obj.priority !== undefined && priority === undefined) {
+    throw new ConfigError(`expected one of ${CONFIG_PRIORITIES.join(", ")}`, {
+      path: joinPointer(path, "priority"),
+    });
+  }
+  return {
+    ...(file !== undefined ? { file } : {}),
+    ...(priority !== undefined ? { priority } : {}),
+  };
+}
+
 function validateChannels(value: unknown, path: string): ChannelConfig[] {
   if (value === undefined) return [];
   return requireArray(value, path).map((item, i) =>
@@ -1852,8 +1885,13 @@ export function validateStructure(value: unknown): MuxeonConfig {
     root.imports === undefined ? undefined : validateImports(root.imports, "/imports");
   const federation =
     root.federation === undefined ? undefined : validateFederation(root.federation, "/federation");
+  const runtimeConfig =
+    root.runtimeConfig === undefined
+      ? undefined
+      : validateRuntimeConfig(root.runtimeConfig, "/runtimeConfig");
   return {
     ...(name !== undefined ? { name } : {}),
+    ...(runtimeConfig !== undefined ? { runtimeConfig } : {}),
     server: validateServer(root.server, "/server"),
     agents: validateAgents(root.agents, "/agents"),
     topology: validateTopology(root.topology, "/topology"),

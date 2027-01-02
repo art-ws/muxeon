@@ -14,7 +14,8 @@ muxeon [path/to/config.json]      # or: muxeon --config <path>
 
 Without a path the config is discovered by convention (§7.4): the current
 directory, then upward, looking for `muxeon.config.json`, then
-`.muxeon/config.json`. The directory of the found config is `<config_dir>` —
+`.muxeon/config.json` (a `muxeon.runtime.json` alone marks the place too,
+section 2.1). The directory of the found config is `<config_dir>` —
 the base for queues (`<config_dir>/queue`), routine state
 (`<config_dir>/state`), central routines (`<config_dir>/routines`) and
 relative `$ref`s.
@@ -167,6 +168,46 @@ itself (bring-up stays `provision`/auto-revive/operator territory).
   (an idle-only block ⇒ a hard kill). A new message later lazy-revives the agent
   (FR-51) — a bring-up/idle-down cycle. Hand-started / attach-only sessions are
   left alone (the liveness sweep marks them `external` precisely so this holds).
+
+### 2.1 Two settings files (§26, FR-239…FR-241)
+
+Muxeon reads **two** files of the same schema and runs on their union: yours,
+`muxeon.config.json`, and `muxeon.runtime.json` next to it, which Muxeon itself
+manages. They are independent — neither is a copy of the other, and Muxeon never
+writes into yours. Both are read anew at every start; either may be missing or empty.
+
+Where both set the same thing, the **runtime** file wins. Change that in the static
+file, or on the command line, which beats the file:
+
+```jsonc
+"runtimeConfig": { "file": "muxeon.runtime.json", "priority": "static" }
+```
+```
+muxeon --runtime-config <path> --config-priority runtime|static --no-runtime-config
+```
+
+`--no-runtime-config` starts on your file alone — the way back in if a runtime
+setting has locked you out.
+
+How they are united:
+
+- Objects meet field by field. Named lists (`agents`, `users`, `groups`, `channels`,
+  `imports`, `federation.accept`, reactions, `commands`) meet record by record, by name.
+  Other lists (`tags`, a start command, the actions of a grant) are taken whole from
+  the winning file; so are a user's `auth` block and a channel whose `type` changed.
+- `topology`: a participant named in the winning file gets its **whole** neighbour
+  list from there. Connections are mutual, so one could not be removed otherwise.
+- To remove what the other file declares: `null` for a field, and
+  `{ "name": "dev1", "$delete": true }` for a record of a named list.
+- Only the union is validated. `$ref` works in the static file only; `$env` in both.
+
+```
+muxeon config show            # the union, secrets hidden
+muxeon config show --origin   # every value with the file it comes from
+muxeon config check           # would the server start?
+```
+
+An unknown field is reported at start as `unknown setting … — ignored`.
 
 ## 3. Talking to agents through a channel (§3.2)
 
@@ -456,6 +497,7 @@ muxeon schedules cancel <agent> <id> [<index>] # …disarm one item, or the whol
 muxeon hash-password [--stdin]                 # argon2id hash for users[].auth (§17.4)
 muxeon voice fetch [<lang>…]                   # the browser's speech recognizer (section 12)
 muxeon voice check                             # is the voice mode ready; tries the synthesis
+muxeon config show [--origin] | check          # the settings in force (section 2.1)
 ```
 
 Notes:

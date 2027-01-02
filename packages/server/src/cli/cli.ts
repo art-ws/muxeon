@@ -6,8 +6,9 @@
 
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
-import { discoverConfig } from "@muxeon/config";
+import { DEFAULT_SERVER_PORT, discoverConfig, parseLaunchArgs, readLayers } from "@muxeon/config";
 import { mimeByName } from "../exchange-reply";
+import { runConfigCli } from "./config";
 import { runVoiceCli } from "./voice";
 
 export const CLI_COMMANDS: ReadonlySet<string> = new Set([
@@ -25,6 +26,7 @@ export const CLI_COMMANDS: ReadonlySet<string> = new Set([
   "schedules",
   "hash-password",
   "voice",
+  "config",
 ]);
 
 export interface CliIO {
@@ -53,7 +55,7 @@ interface ParsedArgs {
  * argv element, so a valueless one would silently eat the message text
  * (`--no-reply принято` → the text is gone and the flag holds it).
  */
-const BOOLEAN_FLAGS = new Set(["no-reply"]);
+const BOOLEAN_FLAGS = new Set(["no-reply", "no-runtime-config"]);
 
 function parseArgs(argv: readonly string[]): ParsedArgs {
   const positional: string[] = [];
@@ -79,7 +81,7 @@ function parseArgs(argv: readonly string[]): ParsedArgs {
 // Admin base resolution (§7.4): --url wins; otherwise discover the config and read
 // server.port from the RAW file — no $env resolution, so reading the port never
 // demands channel secrets in the CLI environment (§7.3).
-function resolveBase(args: ParsedArgs, cwd: string): string {
+function resolveBase(args: ParsedArgs, argv: readonly string[], cwd: string): string {
   const url = args.flags.get("url");
   if (url !== undefined) return url.replace(/\/+$/, "");
   const explicit = args.flags.get("config");
@@ -87,10 +89,10 @@ function resolveBase(args: ParsedArgs, cwd: string): string {
     startDir: cwd,
     ...(explicit !== undefined ? { explicitPath: explicit } : {}),
   });
-  const raw = JSON.parse(readFileSync(location.configFile, "utf8")) as {
+  const raw = readLayers(location, parseLaunchArgs(argv).runtime).merged.value as {
     server?: { port?: unknown };
   };
-  const port = raw.server?.port;
+  const port = raw.server?.port ?? DEFAULT_SERVER_PORT;
   if (typeof port !== "number" || port <= 0) {
     throw new CliError("cannot determine the admin port from the config — pass --url");
   }
@@ -113,7 +115,9 @@ const USAGE = `usage:
   muxeon hash-password [--stdin]              # argon2id hash for users[].auth.passwordHash (FR-122)
   muxeon voice fetch [<lang>…]                # the browser's speech recognizer for the voice mode (FR-227)
   muxeon voice check                          # is the voice mode ready; reads a phrase aloud to a file
-options: --url <admin-url> | --config <path>`;
+  muxeon config show [--origin]               # the settings in force; where each value comes from (FR-241)
+  muxeon config check                         # would the server start with them
+options: --url <admin-url> | --config <path> | --runtime-config <path> | --config-priority runtime|static | --no-runtime-config`;
 
 export async function runCli(argv: readonly string[], io: CliIO): Promise<number> {
   try {
@@ -123,8 +127,10 @@ export async function runCli(argv: readonly string[], io: CliIO): Promise<number
     if (argv[0] === "hash-password") return await hashPassword(argv.slice(1), io);
     // voice (§24.9, FR-227) prepares files and tries the synthesis command — offline too.
     if (argv[0] === "voice") return await runVoiceCli(argv.slice(1), io);
+    // config (§26.4, FR-241) reads the settings files; the server need not run.
+    if (argv[0] === "config") return runConfigCli(argv.slice(1), io);
     const args = parseArgs(argv);
-    const base = resolveBase(args, io.cwd ?? process.cwd());
+    const base = resolveBase(args, argv, io.cwd ?? process.cwd());
     const transport = io.fetchImpl ?? fetch;
 
     const admin = async (

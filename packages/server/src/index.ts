@@ -4,7 +4,7 @@
 // `muxeon <subcommand> …` runs the operator CLI against the HTTP-admin (§8.5).
 // — T18, T21–T23, T30–T33.
 
-import { parseConfigArg } from "@muxeon/config";
+import { layersSummary, parseLaunchArgs } from "@muxeon/config";
 import { bootstrap } from "./bootstrap";
 import { CLI_COMMANDS, runCli } from "./cli/cli";
 import { createShutdownHandler } from "./shutdown";
@@ -34,8 +34,9 @@ async function launch(argv: readonly string[]): Promise<void> {
     );
   });
   try {
-    const configFile = parseConfigArg(argv);
-    const server = await bootstrap(configFile !== undefined ? { configFile } : {});
+    const server = await bootstrap(parseLaunchArgs(argv));
+    const summary = layersSummary(server.layers);
+    if (summary !== undefined) process.stdout.write(`muxeon: ${summary}\n`);
     for (const warning of server.warnings) process.stderr.write(`muxeon: warning: ${warning}\n`);
     process.stdout.write(`muxeon: booted; ${server.agents.size} agent(s)\n`);
     for (const agent of server.agents.values()) {

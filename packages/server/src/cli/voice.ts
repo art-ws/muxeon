@@ -6,16 +6,9 @@
 //   check          says what is missing, and has the configured command read a phrase
 
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { mkdir, open, readFile, rename, rm, stat } from "node:fs/promises";
-import { join } from "node:path";
-import {
-  discoverConfig,
-  parseConfig,
-  resolveEnv,
-  resolveRefs,
-  validateVoice,
-} from "@muxeon/config";
+import { dirname, join } from "node:path";
+import { discoverConfig, readLayers, resolveEnv, validateVoice } from "@muxeon/config";
 import {
   type VoiceAsset,
   installedVoiceAssets,
@@ -130,8 +123,7 @@ async function check(configFile: string, dir: string, io: CliIO): Promise<number
   }
   // Only the `voice` block is resolved: the check must not demand channel secrets in
   // the operator's shell (the §7.3 rule of the other CLI commands).
-  const raw = resolveRefs(parseConfig(readFileSync(configFile, "utf8")), { baseFile: configFile });
-  const block = (raw as { voice?: unknown }).voice;
+  const block = readLayers({ configFile, configDir: dirname(configFile) }).merged.value.voice;
   if (block === undefined) {
     io.stdout(`synthesis: no "voice" block in ${configFile}`);
     return 1;

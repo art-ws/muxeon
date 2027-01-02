@@ -3,12 +3,14 @@
 // first so $env markers inside referenced files also expand. Validation is
 // structural (§7.1) then the §7.5 semantic rules.
 
-import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { type EnvSource, joinPointer, processEnv, resolveEnv } from "./env";
 import { ConfigError } from "./error";
+import { type ConfigLayers, type RuntimeOptions, readLayers } from "./layers";
 import { resolveRefs } from "./ref";
+import { checkRegistry } from "./registry-check";
 import {
+  DEFAULT_SERVER_PORT,
   type MuxeonConfig,
   assertChannelSecretsAreEnvRefs,
   assertFederationTokensAreEnvRefs,
@@ -46,11 +48,34 @@ export function parseConfig(text: string): unknown {
 }
 
 export function loadConfig(text: string, options: LoadOptions = {}): LoadResult {
-  const env = options.env ?? processEnv;
   const refOptions: { baseFile?: string; readFile?: (path: string) => string } = {};
   if (options.baseFile !== undefined) refOptions.baseFile = options.baseFile;
   if (options.readFile !== undefined) refOptions.readFile = options.readFile;
-  const assembled = resolveRefs(parseConfig(text), refOptions); // §7.2: assemble monolith
+  return loadTree(resolveRefs(parseConfig(text), refOptions), options); // §7.2: the monolith
+}
+
+/** Sections an empty configuration is allowed to leave out (§26.3). */
+function withEmptySections(tree: unknown): unknown {
+  if (typeof tree !== "object" || tree === null || Array.isArray(tree)) return tree;
+  const { server = {}, ...rest } = tree as Record<string, unknown>;
+  const port = typeof server === "object" && server !== null && !Object.hasOwn(server, "port");
+  return {
+    agents: [],
+    topology: {},
+    channels: [],
+    ...rest,
+    server: port ? { port: DEFAULT_SERVER_PORT, ...server } : server,
+  };
+}
+
+/**
+ * The pipeline from an assembled tree on: `$env` → structure → rules → paths. The tree is
+ * one file's monolith or two layers already resolved into one (§26.3) — from here on
+ * nobody can tell, which is the point.
+ */
+export function loadTree(tree: unknown, options: LoadOptions = {}): LoadResult {
+  const env = options.env ?? processEnv;
+  const assembled = withEmptySections(tree);
   assertChannelSecretsAreEnvRefs(assembled); // §7.3: secrets must be $env (pre-resolution)
   assertFederationTokensAreEnvRefs(assembled); // §18.2: link tokens are the same class
   // A literal `users[].auth.password` is legal (§17.2 point relaxation of §10.7,
@@ -63,6 +88,10 @@ export function loadConfig(text: string, options: LoadOptions = {}): LoadResult 
   if (options.knownAdapterTypes !== undefined)
     context.knownAdapterTypes = options.knownAdapterTypes;
   const warnings = [
+    // A closed block rejects a typo; the open ones used to swallow it (§26.5).
+    ...checkRegistry(assembled)
+      .filter((problem) => problem.unknown === true)
+      .map((problem) => `unknown setting ${problem.address} — ignored`),
     ...inlinePasswords.map(
       (name) =>
         `user "${name}" has an inline auth.password — prefer { "$env": ... } or passwordHash (§17.2)`,
@@ -99,15 +128,22 @@ export function normalizeConfigPaths(config: MuxeonConfig, configDir: string): M
   };
 }
 
+export interface LoadedFiles extends LoadResult {
+  readonly layers: ConfigLayers;
+}
+
 /**
- * Reads `configFile` and loads it, with relative `$ref`s resolved against its
- * directory (§7.2). The composition root pairs this with discoverConfig (§7.4).
+ * Reads the configuration of `configFile`'s directory: the static file (with relative
+ * `$ref`s resolved against it, §7.2) and the runtime file, resolved into one (§26.2).
+ * The composition root pairs this with discoverConfig (§7.4).
  */
 export function loadConfigFile(
   configFile: string,
-  options: Omit<LoadOptions, "baseFile"> = {},
-): LoadResult {
-  return loadConfig(readFileSync(configFile, "utf8"), { ...options, baseFile: configFile });
+  options: Omit<LoadOptions, "baseFile"> & { readonly runtime?: RuntimeOptions } = {},
+): LoadedFiles {
+  const { runtime, readFile, ...rest } = options;
+  const layers = readLayers({ configFile, configDir: dirname(configFile) }, runtime, readFile);
+  return { ...loadTree(layers.merged.value, { ...rest, baseFile: configFile }), layers };
 }
 
 const REDACTED = "[redacted]";

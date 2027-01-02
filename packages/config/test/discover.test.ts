@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { discoverConfig, parseConfigArg } from "../src/discover";
+import { discoverConfig, parseLaunchArgs } from "../src/discover";
 import { ConfigError } from "../src/error";
 import { loadConfig } from "../src/load";
 
@@ -101,18 +101,18 @@ describe("config discovery (§7.4, FR-32)", () => {
 
 describe("launcher argument parsing (§7.4)", () => {
   test("a positional path", () => {
-    expect(parseConfigArg(["./c.json"])).toBe("./c.json");
+    expect(parseLaunchArgs(["./c.json"]).configFile).toBe("./c.json");
   });
   test("--config <path>", () => {
-    expect(parseConfigArg(["--config", "/a/c.json"])).toBe("/a/c.json");
+    expect(parseLaunchArgs(["--config", "/a/c.json"]).configFile).toBe("/a/c.json");
   });
   test("--config=<path>", () => {
-    expect(parseConfigArg(["--config=/a/c.json"])).toBe("/a/c.json");
+    expect(parseLaunchArgs(["--config=/a/c.json"]).configFile).toBe("/a/c.json");
   });
   test("no path returns undefined", () => {
-    expect(parseConfigArg([])).toBeUndefined();
+    expect(parseLaunchArgs([]).configFile).toBeUndefined();
   });
   test("--config without a value is fatal", () => {
-    expect(() => parseConfigArg(["--config"])).toThrow(ConfigError);
+    expect(() => parseLaunchArgs(["--config"])).toThrow(ConfigError);
   });
 });

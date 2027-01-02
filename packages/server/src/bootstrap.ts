@@ -23,12 +23,14 @@ import {
   ALARMS_DEFAULT_MAX_OPTION_LENGTH,
   ALARMS_DEFAULT_MAX_TEXT,
   type AgentConfig,
+  type ConfigLayers,
   DEFAULT_PRESENCE_SWEEP_MS,
   DEFAULT_PRESENCE_TTL,
   DEFAULT_RENDEZVOUS_SWEEP_MS,
   type EnvSource,
   type MuxeonConfig,
   REACTIONS_DEFAULT_RECENT_LIMIT,
+  type RuntimeOptions,
   type SchedulesConfig,
   type TeardownConfig,
   type UserConfig,
@@ -172,6 +174,8 @@ export interface BootstrapOptions {
   /** Explicit config path; otherwise convention discovery from startDir (§7.4). */
   readonly configFile?: string;
   readonly startDir?: string;
+  /** Command-line ranking of the two settings files (§26.2). */
+  readonly runtime?: RuntimeOptions;
   readonly env?: EnvSource;
   /** Adapter registry; default the built-in (claude). Injectable for tests. */
   readonly registry?: AdapterRegistry;
@@ -222,6 +226,8 @@ export interface AgentRuntime {
 
 export interface MuxeonServer {
   readonly config: MuxeonConfig;
+  /** The two settings files `config` was resolved from (§26.2). */
+  readonly layers: ConfigLayers;
   readonly router: Router;
   readonly agents: ReadonlyMap<string, AgentRuntime>;
   /**
@@ -314,6 +320,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
   // which needs the validated config. Same types either way.
   const probeRegistry = options.registry ?? createDefaultRegistry({ stateDir: location.stateDir });
   const loaded = loadConfigFile(location.configFile, {
+    ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     knownAdapterTypes: probeRegistry.types(),
     ...(options.env !== undefined ? { env: options.env } : {}),
   });
@@ -2081,6 +2088,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
 
   return {
     config,
+    layers: loaded.layers,
     router,
     agents,
     channels: channels.channels,
