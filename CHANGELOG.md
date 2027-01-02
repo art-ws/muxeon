@@ -1,3 +1,12 @@
+## [0.1.38](https://github.com/art-ws/muxeon/compare/v0.1.37...v0.1.38) (2027-01-02)
+
+
+### Changes
+
+* **T399:** settings applied without a restart
+
+  Display names, colors, groups, tags, topology, grants, reactions, the message limits and the limits of schedules and alarms carry `live` in the registry. A batch of those alone is taken over by the running server: no restart, no waiting for busy agents, no turn and no connection ends. ([72c2bae](https://github.com/art-ws/muxeon/commit/72c2bae6183c4bb2fa0da98a1833ae5d63ff4596))
+
 ## [0.1.37](https://github.com/art-ws/muxeon/compare/v0.1.36...v0.1.37) (2027-01-02)
 
 
