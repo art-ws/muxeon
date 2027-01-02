@@ -272,6 +272,14 @@ describe("RendezvousCoordinator (§8.2, FR-105)", () => {
       expect(h.notices).toHaveLength(0);
     });
 
+    test("a routine that bounced registers no intent: nobody is told to resend it (§10.40)", async () => {
+      const h = makeCoord();
+      h.coord.onRefused({ ...msg("a", "b"), origin: "routine:Morning" }, wip);
+      await settle();
+      expect(h.store.has("a", "b")).toBe(false);
+      expect(h.notices).toHaveLength(0);
+    });
+
     test("a refused reaction notification registers NO intent either", async () => {
       const h = makeCoord();
       h.coord.onRefused(msg("a", "b", "reaction"), wip);

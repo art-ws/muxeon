@@ -75,6 +75,11 @@ export interface Signal {
    */
   readonly expectsReply?: boolean;
   /**
+   * Who gets the answer instead of the sender (§27.3, FR-254): a routine is sent by the
+   * agent itself, and its result is for somebody else. Read through {@link answersTo}.
+   */
+  readonly answerTo?: string;
+  /**
    * The message was DICTATED in the voice mode (§24.5, FR-218/FR-223): the payload is
    * an automatic transcript and the answer will be read aloud. A modifier like `raw`,
    * never a kind — the text travels exactly as any other; the render adds one line.
@@ -111,6 +116,10 @@ export function isNotificationOnly(signal: Signal): boolean {
   if (signal.expectsReply !== undefined) return !signal.expectsReply;
   return signal.kind === "reaction";
 }
+
+/** Whom an answer to this signal goes to. */
+export const answersTo = (signal: Pick<Signal, "from" | "answerTo">): string =>
+  signal.answerTo ?? signal.from;
 
 /**
  * Origins a HUMAN typed into (§5.3): the panel, a channel bridge, an agent's own

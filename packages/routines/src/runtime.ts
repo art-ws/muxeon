@@ -4,8 +4,8 @@
 
 import type { Routine } from "./discover";
 import { type RescanOptions, rescan } from "./rescan";
-import { type SchedulerDeps, tick } from "./scheduler";
-import { cronFor } from "./time";
+import { type SchedulerDeps, currentState, tick } from "./scheduler";
+import { cronFor, latestDue } from "./time";
 
 /**
  * Skip-missed (§6.3): if a cron was due during downtime, advance its lastRun to the
@@ -16,21 +16,26 @@ import { cronFor } from "./time";
 export async function primeRoutine(routine: Routine, deps: SchedulerDeps): Promise<boolean> {
   if (!routine.enabled || routine.once) return false;
   const now = (deps.now ?? Date.now)();
-  const existing = await deps.state.read(routine.owner, routine.id);
-  if (existing?.lastRun === undefined) return false; // fresh → the tick anchors it (no backfill)
+  const existing = currentState(routine, await deps.state.read(routine.owner, routine.id));
+  if (existing.lastRun === undefined) return false; // fresh → the tick anchors it (no backfill)
   const cron = cronFor(routine.schedule, routine.tz);
   const next = cron.nextRun(new Date(existing.lastRun));
   if (next === null || next.getTime() > now) return false; // nothing missed
-  const [latest] = cron.previousRuns(1, new Date(now));
-  if (latest === undefined) return false;
-  await deps.state.write(routine.owner, routine.id, { lastRun: latest.getTime() });
+  const lastRun = latestDue(cron, next.getTime(), now);
+  await deps.state.write(routine.owner, routine.id, { ...existing, lastRun });
   return true;
 }
 
 /** Prime every routine (skip-missed); returns how many absorbed missed ticks. */
 export async function prime(routines: readonly Routine[], deps: SchedulerDeps): Promise<number> {
   let absorbed = 0;
-  for (const routine of routines) if (await primeRoutine(routine, deps)) absorbed += 1;
+  for (const routine of routines) {
+    try {
+      if (await primeRoutine(routine, deps)) absorbed += 1;
+    } catch (error) {
+      deps.log?.(`routine ${routine.owner}/${routine.id}: ${(error as Error).message}`);
+    }
+  }
   return absorbed;
 }
 
@@ -66,6 +71,8 @@ export interface SchedulerRuntimeOptions extends SchedulerDeps {
 }
 
 export interface SchedulerHandle {
+  /** The files have just changed: read them at the next tick, not at the next re-scan. */
+  rescan(): void;
   stop(): Promise<void>;
 }
 
@@ -89,28 +96,36 @@ export function startScheduler(options: SchedulerRuntimeOptions): SchedulerHandl
   // Default sleep is abortable, so stop() returns promptly instead of waiting out a tick.
   const sleep = options.sleep ?? ((delay: number) => abortableSleep(delay, abort.signal));
 
+  // What is wrong with the files is said once, not at every re-scan (§27.8).
+  let said = new Set<string>();
   const refresh = async (): Promise<readonly Routine[]> => {
     const result = await rescan(rescanOpts);
-    for (const s of result.skipped) options.log?.(`routine skipped: ${s.path}: ${s.reason}`);
+    const wrong = result.skipped.map((s) => `routine skipped: ${s.path}: ${s.reason}`);
+    for (const line of wrong) if (!said.has(line)) options.log?.(line);
+    said = new Set(wrong);
     return result.routines;
   };
 
+  let lastRescan = 0;
   const loop = (async () => {
+    lastRescan = now();
     let routines = await refresh();
     await prime(routines, options); // skip-missed, once (§6.3)
-    let lastRescan = now();
     while (!abort.signal.aborted) {
       await tick(routines, options);
       if (abort.signal.aborted) break;
       await sleep(tickMs);
       if (now() - lastRescan >= rescanMs) {
+        lastRescan = now(); // before reading: a change made meanwhile asks again
         routines = await refresh();
-        lastRescan = now();
       }
     }
   })();
 
   return {
+    rescan: () => {
+      lastRescan = Number.NEGATIVE_INFINITY;
+    },
     stop: async () => {
       abort.abort();
       await loop.catch(() => undefined);

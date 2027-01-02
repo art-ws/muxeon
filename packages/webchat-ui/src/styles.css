@@ -1635,6 +1635,13 @@ body,
 
 /* A quote inside a bubble: an accent edge, the author, one trimmed line — a
    POINTER to the message (clicking scrolls the feed to it), never a copy. */
+.bubble-origin {
+  display: block;
+  margin-bottom: var(--s1);
+  font-size: var(--f1);
+  color: var(--text-dim);
+}
+
 .bubble-quote {
   display: block;
   width: 100%;
@@ -4184,6 +4191,55 @@ button.voice-text {
   overflow-wrap: anywhere;
 }
 
+/* a routine: what it is over when it runs over how it went, and the switch (§27.4) */
+.admin-routine {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  border-top: 1px solid var(--border);
+}
+
+.admin-routine > .admin-item {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  border-top: none;
+}
+
+.admin-group > .admin-routine:first-of-type {
+  border-top: none;
+}
+
+.admin-when {
+  justify-content: flex-start;
+}
+
+.admin-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1);
+}
+
+.admin-days button {
+  min-width: var(--ctl);
+  height: var(--ctl);
+  padding: 0 var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--f2);
+  cursor: pointer;
+}
+
+.admin-days button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
 .admin-control {
   display: flex;
   justify-content: flex-end;
@@ -4976,6 +5032,23 @@ textarea.admin-text {
   .admin-section[aria-current="page"] {
     background: none;
     font-weight: 400;
+  }
+
+  /* the parts of "when" one under another, the days of the week in one row */
+  .admin-unit.admin-when {
+    flex-flow: column;
+    align-items: stretch;
+  }
+
+  .admin-days {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+  }
+
+  .admin-days button {
+    flex: 0 1 var(--ctl);
+    min-width: 0;
+    padding: 0;
   }
 
   /* a text field is no drop-down: no arrow, and room for the text */

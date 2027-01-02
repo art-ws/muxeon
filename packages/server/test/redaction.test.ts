@@ -207,6 +207,10 @@ describe("admin error boundary (§8.7)", () => {
         delete: async () => ({ deleted: true as const }),
         setEnabled: async () => ({ enabled: true }),
         runOnce: async () => ({ id: "x", queued: true as const, target: "t" }),
+        view: async () => ({ routines: [], broken: [] }),
+        check: async () => ({ problems: [], next: [] }),
+        save: async () => ({ problems: [], next: [] }),
+        repair: async () => ({ problems: [], next: [] }),
       }),
     });
   }

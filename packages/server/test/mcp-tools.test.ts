@@ -75,6 +75,8 @@ describe.skipIf(!LOOPBACK_DIRECT)("agent-plane tools (§8.6, §3.1)", () => {
           router,
           peerStatus,
           pairHistory: (me, peer, limit, around) => transportLog.pair(me, peer, limit, around),
+          answerOrigin: (caller, replyTo) =>
+            caller === "alice" && replyTo === "routine-turn" ? "routine:Morning" : undefined,
           closeTurn: async (caller, replyTo) => {
             closeTurnCalls.push({ caller, replyTo });
             return openTurns.delete(replyTo);
@@ -101,6 +103,19 @@ describe.skipIf(!LOOPBACK_DIRECT)("agent-plane tools (§8.6, §3.1)", () => {
     await plane?.stop();
     rmSync(root, { recursive: true, force: true });
     rmSync(attachRoot, { recursive: true, force: true });
+  });
+
+  test("the answer of a routine says which one; an ordinary answer does not (§27.3)", async () => {
+    for (const replyTo of ["routine-turn", "turn-1"]) {
+      await alice.callTool({
+        name: "send",
+        arguments: { to: "bob", payload: replyTo, replyTo },
+      });
+    }
+    const origins = pendingFiles(root, "bob-s")
+      .sort()
+      .map((name) => JSON.parse(readFileSync(join(root, "bob-s", "pending", name), "utf8")).origin);
+    expect(origins).toEqual(["routine:Morning", undefined]);
   });
 
   test("whoami echoes the declared identity", async () => {

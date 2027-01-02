@@ -16,6 +16,22 @@ export interface RoutineState {
   /** once: whether it has fired. */
   readonly done?: boolean;
   readonly doneAt?: number;
+  /** once without `at`: when it was first seen — the time its one run is known by. */
+  readonly seenAt?: number;
+  /** The schedule all of the above is about (`scheduleKey`); another one starts anew. */
+  readonly for?: string;
+  /** How the last run went, for people (§27.6, FR-257). */
+  readonly last?: LastRun;
+}
+
+export interface LastRun {
+  readonly at: number;
+  /** "sent", "skipped", or the router's refusal code. */
+  readonly outcome: string;
+  /** "Run now", outside the schedule. */
+  readonly manual?: true;
+  /** The last message that was delivered — the recipient may still be at it. */
+  readonly signalId?: string;
 }
 
 export interface RoutineRef {

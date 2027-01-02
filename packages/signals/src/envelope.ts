@@ -24,6 +24,8 @@ export interface SignalInput {
    * path and arms no reply window (FR-180).
    */
   readonly expectsReply?: boolean;
+  /** Who gets the answer instead of `from` (§27.3). */
+  readonly answerTo?: string;
 }
 
 export interface BuildOptions {
@@ -43,5 +45,6 @@ export function buildSignal(input: SignalInput, options: BuildOptions = {}): Sig
     ...(input.replyTo !== undefined ? { replyTo: input.replyTo } : {}),
     ...(input.origin !== undefined ? { origin: input.origin } : {}),
     ...(input.expectsReply !== undefined ? { expectsReply: input.expectsReply } : {}),
+    ...(input.answerTo !== undefined ? { answerTo: input.answerTo } : {}),
   };
 }

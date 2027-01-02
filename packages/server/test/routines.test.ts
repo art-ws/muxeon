@@ -65,6 +65,6 @@ describe("routine scheduler wired into the server (§6, §8.2)", () => {
     expect(files).toHaveLength(1);
     const signal = JSON.parse(readFileSync(join(pending, files[0] ?? ""), "utf8"));
     expect(signal).toMatchObject({ from: "researcher", to: "researcher", payload: "good morning" });
-    expect(signal.id).toBe("routine:researcher:kick:once"); // deterministic (§10.9)
+    expect(signal.id).toMatch(/^routine:researcher:kick:once:20/); // deterministic (§10.9)
   });
 });

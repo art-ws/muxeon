@@ -62,7 +62,7 @@ describe("scheduler — once (§10.4)", () => {
       from: "researcher",
       to: "writer",
       payload: "do the thing",
-      id: "routine:researcher:r:once",
+      id: "routine:researcher:r:once:2026-01-01T00:00:00.000Z",
     });
 
     const second = await tickRoutine(once, deps); // "restart": state persisted
@@ -136,7 +136,7 @@ describe("scheduler — crash safety + denial (§6, §10.9)", () => {
     const crashing: StateStore = {
       ...inner,
       write: async (o, i, s) => {
-        if (!crashed) {
+        if (!crashed && s.done === true) {
           crashed = true;
           throw new Error("crash before persist");
         }
@@ -150,8 +150,8 @@ describe("scheduler — crash safety + denial (§6, §10.9)", () => {
     await tickRoutine(once, deps); // restart: state never persisted → replays
 
     expect(router.sent.map((m) => m.id)).toEqual([
-      "routine:researcher:r:once",
-      "routine:researcher:r:once",
+      "routine:researcher:r:once:2026-01-01T00:00:00.000Z",
+      "routine:researcher:r:once:2026-01-01T00:00:00.000Z",
     ]); // identical → the dedup window drops the repeat (§10.9)
   });
 

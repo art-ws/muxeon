@@ -32,6 +32,7 @@ import {
   usedSecrets,
 } from "./model";
 import { RecordList, RecordPage } from "./records";
+import { RoutinesSection } from "./routines";
 
 /** The draft outlives the page: looking something up in a chat must not lose it. */
 let kept: Draft = EMPTY;
@@ -49,6 +50,8 @@ const LISTS = ["agents", "groups", "users", "channels", "imports"];
 export default function AdminPage(props: {
   section?: string | undefined;
   record?: string | undefined;
+  /** Who is looking: the result of a new routine goes to them (§27.11). */
+  me?: string | undefined;
 }): React.JSX.Element {
   const t = useT();
   const [settings, setSettings] = useState<ServerSettings | undefined>(undefined);
@@ -84,6 +87,8 @@ export function AdminEditor(props: {
   settings: ServerSettings;
   section?: string | undefined;
   record?: string | undefined;
+  /** Who is looking: the result of a new routine goes to them (§27.11). */
+  me?: string | undefined;
   error?: string | undefined;
   reload: () => Promise<void>;
   onError: (error: string | undefined) => void;
@@ -312,6 +317,8 @@ export function AdminEditor(props: {
           )}
           {searching ? (
             <Found query={query} />
+          ) : shown.id === "routines" ? (
+            <RoutinesSection record={props.record} me={props.me} />
           ) : props.record !== undefined ? (
             <RecordPage key={props.record} {...splitRecord(props.record)} />
           ) : shown.id === "files" ? (

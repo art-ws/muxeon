@@ -27,6 +27,9 @@ export interface RescanResult {
 
 export async function rescan(options: RescanOptions): Promise<RescanResult> {
   const { routines, skipped } = discoverRoutines(options); // central + cwd (§6.2)
-  const pruned = await pruneOrphans(routines, options.state);
+  // An owner with a file that does not read now keeps every mark: the file may be mid-edit,
+  // and a done one-off that lost its mark would run again once it reads (§10.40).
+  const unsure = new Set(skipped.map((one) => one.owner));
+  const pruned = await pruneOrphans(routines, options.state, unsure);
   return { routines, skipped, pruned };
 }

@@ -1057,7 +1057,7 @@ function Panel(props: {
               ) : route.view === "admin" ? (
                 <main className="chat-pane admin-pane">
                   <Suspense fallback={null}>
-                    <AdminPage section={route.section} record={route.record} />
+                    <AdminPage section={route.section} record={route.record} me={self} />
                   </Suspense>
                 </main>
               ) : route.view === "settings" ? (

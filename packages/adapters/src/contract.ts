@@ -5,7 +5,7 @@
 
 import { join } from "node:path";
 import type { Session, Signal } from "@muxeon/core";
-import { isHumanOrigin, isNotificationOnly } from "@muxeon/core";
+import { answersTo, isHumanOrigin, isNotificationOnly } from "@muxeon/core";
 
 // Detection (§5.2, FR-11/FR-11b): readyPrompt is ALWAYS declared — output (front)
 // detection needs zero agent cooperation, and Muxeon never touches agent
@@ -141,13 +141,22 @@ export function renderVoiceNotice(message: Signal): string | undefined {
 }
 
 /**
+ * The line of a routine with a recipient (§27.3, FR-254). Its sender is the agent itself,
+ * and "do not answer yourself" is a habit worth having: say whom the answer reaches.
+ */
+export function renderAnswerTo(message: Signal): string | undefined {
+  if (message.answerTo === undefined) return undefined;
+  return `[scheduled task: do it now; your answer is delivered to "${message.answerTo}", who did not write this message and sees only the answer]`;
+}
+
+/**
  * The explicit reply hint (§8.3, T57). Live finding: bare attribution is NOT
  * enough — a model answers in its terminal and never calls the tool. The hint
  * names the exact call; an agent without an MCP client simply cannot follow it
  * (receive-only, §4) and that is fine.
  */
 export function renderReplyHint(message: Signal): string {
-  return `[reply via the muxeon MCP tool: send(to="${message.from}", replyTo="${message.id}") — your answer as plain-text payload]`;
+  return `[reply via the muxeon MCP tool: send(to="${answersTo(message)}", replyTo="${message.id}") — your answer as plain-text payload]`;
 }
 
 export interface RenderOptions {
@@ -230,7 +239,7 @@ export function renderMcpExchangeHint(
       ? []
       : ["[the payload is too long for the console — READ the message file first]"]),
     `[muxeon exchange] full message: ${messageFile}`,
-    `[reply contract: answer with the muxeon MCP tool — send(to="${message.from}", replyTo="${message.id}"), your answer as the plain-text payload, in the SAME LANGUAGE as the message itself. That ONE call both delivers the answer and ENDS YOUR TURN, so make it your last action and leave the message folder untouched.]`,
+    `[reply contract: answer with the muxeon MCP tool — send(to="${answersTo(message)}", replyTo="${message.id}"), your answer as the plain-text payload, in the SAME LANGUAGE as the message itself. That ONE call both delivers the answer and ENDS YOUR TURN, so make it your last action and leave the message folder untouched.]`,
   ].join("\n");
 }
 
@@ -268,6 +277,7 @@ export function makeDefaultRender(
     // an answer, and this turn is a notice. The exchange skips materialization for
     // the same signal, so there is no folder to mention either.
     if (isNotificationOnly(message)) return renderNotice(message, options.blobsDir);
+    const answerTo = renderAnswerTo(message);
     if (ctx?.messageFile === undefined) {
       // Legacy shape: no exchange materialized for this turn.
       const reference = renderReplyReference(message, true);
@@ -276,6 +286,7 @@ export function makeDefaultRender(
         renderAttribution(message),
         ...(reference !== undefined ? [reference] : []),
         ...(voice !== undefined ? [voice] : []),
+        ...(answerTo !== undefined ? [answerTo] : []),
         renderPayload(message.payload, options.blobsDir),
         renderReplyHint(message),
       ].join("\n");
@@ -291,6 +302,7 @@ export function makeDefaultRender(
       renderAttribution(message),
       ...(reference !== undefined ? [reference] : []),
       ...(voice !== undefined ? [voice] : []),
+      ...(answerTo !== undefined ? [answerTo] : []),
       ...(inline && text !== undefined ? [text] : []),
       ...attachments, // resolved paths render ONLY here — message.json has opaque refs
       // Exactly one reply contract (§10.29): the compact MCP form only when the

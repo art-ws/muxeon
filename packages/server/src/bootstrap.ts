@@ -50,6 +50,7 @@ import {
   type Session,
   type SessionAction,
   SessionGrants,
+  type Signal,
   Topology,
   isNotificationOnly,
 } from "@muxeon/core";
@@ -150,6 +151,7 @@ import {
 import { createAdminHandler } from "./admin/plane";
 import { type QueueRuntime, createQueuesAdmin } from "./admin/queues";
 import { createRoutinesAdmin } from "./admin/routines";
+import { createRoutinesPanel } from "./admin/routines-panel";
 import { createSchedulesAdmin } from "./admin/schedules";
 import { createSignalsAdmin } from "./admin/signals";
 import { ingestAttachments } from "./attach";
@@ -375,6 +377,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
   let userByName = new Map(userConfigs.map((user) => [user.name, user]));
   let agentByName = new Map(config.agents.map((agent) => [agent.name, agent]));
   const isUser = (name: string): boolean => userByName.has(name);
+  /** The routine with a recipient an agent is at now (§27.3): its answer names it. */
+  const routineTurns = new Map<string, Signal>();
   const agentTmuxByName = new Map(config.agents.map((agent) => [agent.name, agent.tmux]));
   const queueKeyOf = (name: string): string | null => {
     const tmux = agentTmuxByName.get(name);
@@ -691,6 +695,8 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       beforeInject: (message) => {
         if (message.raw === true) return;
         nudger.beginTurn(agent.name, message);
+        if (message.answerTo === undefined) routineTurns.delete(agent.name);
+        else routineTurns.set(agent.name, message);
       },
       afterTurn: async (message) => {
         reviver?.noteDone(); // a done/ turn — proof of progress re-arms auto-revive (FR-51)
@@ -1039,6 +1045,10 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
                   }
                   const refs = await ingestAttachments(files, { ...ctx, blobs });
                   return typeof refs === "string" ? refs : [...refs];
+                },
+                answerOrigin: (callerName, replyTo) => {
+                  const turn = routineTurns.get(callerName);
+                  return turn?.id === replyTo ? turn.origin : undefined;
                 },
                 closeTurn: async (callerName, replyTo) => {
                   const closed = (await exchanges.get(callerName)?.declareDone(replyTo)) === true;
@@ -1565,7 +1575,25 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       });
     }
 
+    // Routines for the operator (§8.5) and for the panel (§27.5): one set of rules.
+    const routineState = createFsStateStore(location.stateDir);
+    const routineUnfinished = async (target: string, id: string): Promise<boolean> => {
+      const runtime = agents.get(target);
+      return runtime !== undefined && isQueuedById(sessionPaths(root, runtime.session), id);
+    };
+    const routinesAdmin = createRoutinesAdmin({
+      routinesDir: location.routinesDir,
+      agents: () => config.agents,
+      canDeliver: (from, to) => topology.canDeliver(from, to),
+      isBroadcast: (name) => resolveBroadcast(name) !== null,
+      state: routineState,
+      router,
+      unfinished: routineUnfinished,
+      changed: () => scheduler?.rescan(),
+    });
+
     channelsHandle = await wireChannels({
+      routines: createRoutinesPanel(routinesAdmin),
       channels: config.channels,
       router,
       root,
@@ -1712,12 +1740,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       // §21.7: read-and-revoke over what agents armed for themselves. The plane
       // is read lazily — it is built in step 11b, admin requests arrive later.
       schedules: createSchedulesAdmin({ plane: () => schedulePlane }),
-      routines: createRoutinesAdmin({
-        routinesDir: location.routinesDir,
-        knownAgents: config.agents.map((agent) => agent.name),
-        state: createFsStateStore(location.stateDir),
-        router,
-      }),
+      routines: routinesAdmin,
     });
     // Captured into a const: mcpCore is forward-declared (`let`, see FR-156's
     // liveness probe), so the closure below cannot narrow it on its own.
@@ -2010,7 +2033,9 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       );
       scheduler = startScheduler({
         router,
-        state: createFsStateStore(location.stateDir),
+        state: routineState,
+        unfinished: routineUnfinished,
+        log: (text) => void process.stderr.write(`muxeon: warning: ${redactText(text)}\n`),
         routinesDir: location.routinesDir,
         knownAgents: config.agents.map((agent) => agent.name),
         ...(agentCwds.size > 0 ? { agentCwds } : {}),

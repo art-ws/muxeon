@@ -472,3 +472,19 @@ describe("voice mode line (§24.5, FR-223)", () => {
     expect(renderRaw(msg({ voice }))).toBe("hello");
   });
 });
+
+describe("a routine with a recipient (§27.3, FR-254)", () => {
+  const routine = msg({ from: "researcher", to: "researcher", answerTo: "ann" });
+  test("every form of the contract names the recipient, never the agent itself", () => {
+    for (const ctx of [
+      undefined,
+      { messageFile: "/x/message.json" },
+      { messageFile: "/x/message.json", replyVia: "mcp" as const },
+    ]) {
+      const text = defaultRender(routine, ctx);
+      expect(text).toContain('your answer is delivered to "ann"');
+      expect(text).not.toContain('send(to="researcher"');
+    }
+    expect(defaultRender(routine)).toContain('send(to="ann"');
+  });
+});

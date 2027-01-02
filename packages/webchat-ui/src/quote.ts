@@ -7,7 +7,7 @@
 // to it) and the agent reads it by id (FR-179). Pasting whole messages back into
 // the feed would double every long answer on screen for no new information.
 
-import { type ChatRecord, payloadParts } from "./types";
+import { type ChatRecord, payloadParts, routineOf } from "./types";
 
 /** How much of the quoted text a preview keeps before the ellipsis. */
 export const QUOTE_MAX_CHARS = 120;
@@ -60,6 +60,7 @@ export function quoteWorthShowing(records: readonly ChatRecord[], index: number)
   const record = records[index];
   if (record?.replyTo === undefined) return false;
   if (isHumanOrigin(record.origin)) return true; // someone chose to quote
+  if (routineOf(record) !== undefined) return false; // the task is not in this chat (§27.3)
   return records[index - 1]?.id !== record.replyTo;
 }
 

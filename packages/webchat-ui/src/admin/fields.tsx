@@ -803,6 +803,25 @@ export function AddName(props: {
   );
 }
 
+/** A labelled line of a form that is not out of the registry. */
+export function Line(props: {
+  label: string;
+  problem?: string | undefined;
+  /** The control under the label, over the whole width. */
+  stacked?: boolean;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className={`settings-row admin-row${props.stacked === true ? " stacked" : ""}`}>
+      <span className="settings-label">
+        {props.label}
+        {props.problem !== undefined && <span className="admin-problem">{props.problem}</span>}
+      </span>
+      <span className="admin-control">{props.children}</span>
+    </div>
+  );
+}
+
 // ---- connections -------------------------------------------------------------------------
 
 /** Everybody a connection can lead to: participants, groups, tags, servers, names in use. */

@@ -53,6 +53,28 @@ describe("ReplyNudger (§8.2, FR-45)", () => {
     expect(routed).toHaveLength(0);
   });
 
+  test("the answer of a routine is awaited by its recipient, not by its sender (§27.3)", async () => {
+    const msg = operatorMsg({ from: "qwen", answerTo: "operator-web" });
+    const answered = makeNudger();
+    answered.nudger.beginTurn("qwen", msg);
+    answered.nudger.recordSend("qwen", "operator-web");
+    await answered.nudger.afterTurn("qwen", msg);
+    expect(answered.routed).toHaveLength(0);
+
+    const silent = makeNudger();
+    silent.nudger.beginTurn("qwen", msg);
+    await silent.nudger.afterTurn("qwen", msg);
+    expect(silent.routed).toMatchObject([{ kind: "nudge", from: "operator-web", to: "qwen" }]);
+    expect(silent.routed[0]?.payload).toContain('send(to="operator-web"');
+
+    const scraped = makeNudger();
+    scraped.nudger.beginTurn("qwen", msg);
+    await scraped.nudger.afterTurn("qwen", msg, async () => "printed");
+    expect(scraped.routed).toMatchObject([
+      { from: "qwen", to: "operator-web", payload: "printed" },
+    ]);
+  });
+
   test("a send to SOMEONE ELSE does not count as the reply", async () => {
     const { nudger, routed } = makeNudger();
     const msg = operatorMsg();

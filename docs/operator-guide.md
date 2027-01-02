@@ -289,6 +289,7 @@ built from the same description the server checks the files with.
   one is set.
 - **Removing** an agent or a person also removes its connections and rights. Its messages
   stay on the disk; its session ends only if you tick that.
+- **Routines** have a section of their own, and their own *Save*: see section 5.
 
 ## 3. Talking to agents through a channel (§3.2)
 
@@ -608,13 +609,22 @@ Notes:
 A routine is a Markdown file with YAML frontmatter; the body is the signal text
 sent to the agent:
 
+In the panel: **Administration → Routines**. Give it a name, choose the agent, write what
+to do, pick the time and who gets the result. The page shows the next three runs, counted
+by the server. *Save* works at once, without a restart and without *Apply*. The list says
+when each routine runs next and how its last run ended; the switch turns it off.
+
+The same as a file:
+
 ```markdown
 ---
 id: nightly-report
+title: Nightly report     # optional; what people see instead of the id
 schedule: "0 9 * * *"     # cron, or the literal "once"
 at: "2026-07-01T09:00:00" # optional, for schedule: once
 tz: "Europe/Moscow"       # optional IANA zone (default UTC), DST-aware
 target: writer            # optional; default = the owning agent (self)
+report: alice             # optional; who gets the agent's answer
 enabled: true
 ---
 Compile the nightly report.
@@ -628,10 +638,31 @@ Two locations, merged by id (§6.2):
   repo.
 
 Central wins a collision — in particular a central `enabled: false` is the
-kill-switch for an agent-native routine. Missed ticks during server downtime
-are skipped, never replayed; a `once` routine survives restarts as "done".
-Edits take effect within one re-scan interval (default 30s). `run-once` fires
-immediately, ignores `enabled: false`, and does not touch the schedule state.
+kill-switch for an agent-native routine. The panel never writes into an agent's folder:
+switching off or changing such a routine makes a central copy, *Return as it was* deletes
+the copy.
+
+**The answer.** With `report` the agent's answer goes to that participant, marked with the
+routine's title; the recipient must be connected with the one who does the work. Without it
+a routine for the agent itself asks for no answer, and a routine with a `target` is answered
+to its owner.
+
+**When it does not run.**
+
+- Missed ticks during server downtime are skipped, never replayed; after a gap (the machine
+  slept) only the latest one runs. A `once` routine survives restarts as "done".
+- Switching a routine on, or changing its schedule or time zone, counts from that moment.
+  A `once` routine with a new time runs again.
+- While the previous message of a routine still waits or is being worked on, the new run is
+  skipped, and the list says so.
+
+Without `tz` the time is UTC. (Up to 0.1.38 it was the time zone of the machine: if you have
+files without `tz`, add it.)
+
+An edit of a file by hand takes effect within one re-scan interval (default 30s). A schedule
+that cannot be read, a missing connection or an empty text is refused by the panel and by
+`routines put`; a broken file is listed on the page with the reason. `run-once` (*Run now*)
+fires immediately, ignores `enabled: false`, and does not touch the schedule.
 
 ## 6. Queues on disk (§5.3, NFR-9)
 
@@ -657,7 +688,7 @@ failed/   render/inject errors (requeue-able)
 | Operator gets no replies | `muxeon channels` — `pending` means the connector has not registered its deliver port; for telegram the bot cannot initiate: write to it once first. |
 | Message sits in `pending/` | Recipient down or busy — queues drain on idle; `muxeon queues peek` to confirm. |
 | "no topology edge" errors | Add the edge in `topology`: in the panel it works at once (§2.2); after an edit of the file by hand, restart the server or apply it in the panel. |
-| A routine never fires | `muxeon routines get <owner> <id>` — check `enabled`, `tz`, and that the owner directory name is a configured agent. |
+| A routine never fires | Administration → Routines: the page shows the next run, how the last one ended and what is wrong with the file. |
 
 ## 8. Web panel (`webchat`, §12)
 

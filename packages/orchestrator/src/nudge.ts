@@ -16,7 +16,7 @@
 // peer message would FORCE a reply to every reply — the ack ping-pong §8.2 forbids.
 
 import type { Signal } from "@muxeon/core";
-import { isNotificationOnly } from "@muxeon/core";
+import { answersTo, isNotificationOnly } from "@muxeon/core";
 
 export interface NudgerOptions {
   /** Operator nodes (§7.5) — only operator-origin messages expect a reply. */
@@ -32,7 +32,7 @@ export function nudgePayload(message: Signal): string {
   return [
     `You received message ${message.id} from ${message.from} and finished your turn without replying.`,
     "Text printed to the terminal does NOT reach the sender.",
-    `Reply NOW via the muxeon MCP tool: send(to="${message.from}", replyTo="${message.id}") with your answer as plain-text payload.`,
+    `Reply NOW via the muxeon MCP tool: send(to="${answersTo(message)}", replyTo="${message.id}") with your answer as plain-text payload.`,
   ].join(" ");
 }
 
@@ -80,7 +80,7 @@ export class ReplyNudger {
   /** Dispatcher hook, before inject: open the turn window for agent→sender. */
   beginTurn(agent: string, message: Signal): void {
     if (!this.expectsReply(message)) return;
-    const key = `${agent} ${message.from}`;
+    const key = `${agent} ${answersTo(message)}`;
     this.#marks.set(key, this.#sendCounts.get(key) ?? 0);
   }
 
@@ -101,7 +101,7 @@ export class ReplyNudger {
     scrape?: () => Promise<string | null>,
   ): Promise<void> {
     if (!this.expectsReply(message)) return;
-    const key = `${agent} ${message.from}`;
+    const key = `${agent} ${answersTo(message)}`;
     const mark = this.#marks.get(key);
     this.#marks.delete(key);
     if (mark === undefined) return; // no window opened (e.g. recovery edge) — skip
@@ -112,7 +112,7 @@ export class ReplyNudger {
       await this.#route({
         id: `${message.id}:scrape`,
         from: agent,
-        to: message.from,
+        to: answersTo(message),
         kind: "message",
         ts: this.#now(),
         replyTo: message.id,
@@ -122,10 +122,10 @@ export class ReplyNudger {
       return;
     }
 
-    if (!this.#isOperator(message.from)) return; // peers are never nudged (T61)
+    if (!this.#isOperator(answersTo(message))) return; // peers are never nudged (T61)
     await this.#route({
       id: `${message.id}:nudge`,
-      from: message.from,
+      from: answersTo(message),
       to: agent,
       kind: "nudge",
       ts: this.#now(),

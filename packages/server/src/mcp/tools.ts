@@ -137,6 +137,11 @@ export interface AgentPlaneDeps {
    */
   closeTurn?(caller: string, replyTo: string): Promise<boolean>;
   /**
+   * The origin of an answer to a routine (§27.3, FR-254): the chat it lands in has not
+   * seen the question, so the answer says which routine it is of.
+   */
+  answerOrigin?(caller: string, replyTo: string): string | undefined;
+  /**
    * Ingest the caller's `files` into blob refs (§12.5, FR-159) under the SAME
    * realpath containment the outbox uses (§8.7) — the caller's own cwd and
    * exchange dir, never anywhere else. Resolves to the refs, or to a reason
@@ -917,6 +922,7 @@ async function dispatch(
         if (typeof ingested === "string") return fail("ATTACH_FAILED", ingested);
         refs = ingested;
       }
+      const origin = typeof replyTo === "string" ? deps.answerOrigin?.(caller, replyTo) : undefined;
       const message: Signal = {
         id: typeof id === "string" && id.length > 0 ? id : (deps.newId ?? randomUUID)(),
         from: caller, // identity is the session's, not anything the caller passes (§8.6)
@@ -926,6 +932,7 @@ async function dispatch(
         payload: withAttachments(payload, refs),
         ...(typeof replyTo === "string" ? { replyTo } : {}),
         ...(typeof expectsReply === "boolean" ? { expectsReply } : {}),
+        ...(origin !== undefined ? { origin } : {}),
       };
       // A `to` naming a group/tag fans out in the router (§15.4); an agent/operator
       // takes the single-delivery path. The router classifies — the caller need not.

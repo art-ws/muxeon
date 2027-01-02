@@ -6,6 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { CONFIG_REGISTRY, type Shape } from "@muxeon/config/browser";
 import { SECTIONS, problemText } from "../src/admin/model";
+import { FIELDS, KINDS, OUTCOMES } from "../src/admin/routines";
 
 const root = join(import.meta.dir, "..");
 const ru = JSON.parse(readFileSync(join(root, "assets", "i18n", "ru.json"), "utf8")) as Record<
@@ -54,6 +55,21 @@ describe("the administration page in Russian (§26.9)", () => {
     expect(problemText("must be at least 5", t)).toBe("не меньше 5");
     expect(problemText('there is no "qa"', t)).toBe('нет "qa"');
     expect(problemText("something new", t)).toBe("something new");
+  });
+
+  test("routines: kinds of time, outcomes, and what the server can say", () => {
+    const source = readFileSync(join(root, "..", "server", "src", "admin", "routines.ts"), "utf8");
+    const said = [
+      ...source.matchAll(/say\("\w+", "([^"]+)"/g),
+      ...source.matchAll(/conflict\((?:\w+ === undefined \? )?"([^"]+)"/g),
+      ...source.matchAll(/message: "([^"]+)"/g),
+    ].map((match) => match[1] ?? "");
+    expect(said.length).toBeGreaterThan(8);
+    const shown = [
+      ...KINDS.map(([, label]) => label),
+      ...Object.values({ ...OUTCOMES, ...FIELDS }),
+    ];
+    expect([...said, ...shown].filter((text) => ru[text] === undefined)).toEqual([]);
   });
 
   test("every phrase of the page itself", () => {

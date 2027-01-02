@@ -389,3 +389,14 @@ export function payloadParts(payload: ChatRecord["payload"]): {
     blobs: payload.blobs ?? [],
   };
 }
+
+const ROUTINE = "routine:";
+/**
+ * The routine an answer came by (§27.3, FR-254): its title, or its id when the answer got
+ * here without one. Undefined for everything else, a person quoting such an answer included.
+ */
+export function routineOf(record: ChatRecord): string | undefined {
+  if (record.origin?.startsWith(ROUTINE) === true) return record.origin.slice(ROUTINE.length);
+  const scraped = record.origin === "tmux-fallback" && record.replyTo?.startsWith(ROUTINE);
+  return scraped === true ? record.replyTo?.split(":")[2] : undefined;
+}

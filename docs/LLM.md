@@ -855,12 +855,14 @@ id: daily-standup
 schedule: "0 9 * * *"    # cron, or the literal `once`
 tz: Europe/Berlin        # optional; UTC if omitted
 target: researcher       # optional; defaults to the owner
+report: alice            # optional; who gets the answer. Without it none is asked for
 enabled: true
 ---
 Summarise what changed yesterday.
 ```
 
-The body is the message sent on schedule.
+The body is the message sent on schedule. People can do all of this in the panel:
+Administration → Routines.
 
 ```bash
 npx @art-ws/muxeon routines list

@@ -16,6 +16,7 @@ import { useState } from "react";
 import { useT } from "../i18n-context";
 import { useEditor } from "./context";
 import {
+  Line,
   Named,
   NeighbourList,
   ObjectForm,
@@ -25,6 +26,7 @@ import {
   useNodes,
 } from "./fields";
 import { SECTIONS, rootField, startCommand } from "./model";
+import { AgentRoutines, useRoutines } from "./routines";
 
 type Dict = Readonly<Record<string, unknown>>;
 
@@ -137,6 +139,7 @@ export function RecordPage({ root, name }: { root: string; name: string }): Reac
       </p>
       <ObjectForm shape={fields} address={address} skip={root === "agents" ? [shape.key] : fixed} />
       {(root === "agents" || root === "users") && <NeighbourList name={name} />}
+      {root === "agents" && <AgentRoutines name={name} />}
       <RemoveRecord root={root} name={name} />
     </section>
   );
@@ -151,6 +154,8 @@ function RemoveRecord({ root, name }: { root: string; name: string }): React.JSX
   );
   const [kill, setKill] = useState(false);
   const along = dropReferences(result.merged, TARGET[root] ?? "participant", name);
+  const { list } = useRoutines();
+  const routines = (list?.routines ?? []).filter((one) => root === "agents" && one.owner === name);
   if (!asking) {
     return (
       <button
@@ -180,6 +185,12 @@ function RemoveRecord({ root, name }: { root: string; name: string }): React.JSX
             .filter(([, count]) => count > 0)
             .map(([what]) => t(what))
             .join(", ")}
+        </p>
+      )}
+      {routines.length > 0 && (
+        <p className="settings-note">
+          {t("Its routines stop, the files stay")}:{" "}
+          {routines.map((one) => one.title ?? one.id).join(", ")}
         </p>
       )}
       {root !== "channels" && root !== "groups" && (
@@ -444,20 +455,4 @@ export function newRecord(root: string, name: string, data: NewRecord): SettingC
     return [{ op: "set", address, value }];
   }
   return [{ op: "set", address, value: { name } }];
-}
-
-function Line(props: {
-  label: string;
-  problem?: string | undefined;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <div className="settings-row admin-row">
-      <span className="settings-label">
-        {props.label}
-        {props.problem !== undefined && <span className="admin-problem">{props.problem}</span>}
-      </span>
-      <span className="admin-control">{props.children}</span>
-    </div>
-  );
 }

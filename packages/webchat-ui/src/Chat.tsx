@@ -62,6 +62,7 @@ import {
   type PeerInfo,
   payloadParts,
   peerKind,
+  routineOf,
 } from "./types";
 
 /**
@@ -779,6 +780,7 @@ function Bubble(props: {
   // modifier and its API stayed: old history and anything sent through
   // `POST /api/send {raw:true}` must still read as a terminal, not as markdown.
   const asIs = props.record.raw === true || props.record.origin === "raw";
+  const routine = routineOf(props.record);
   // An alarm's trace (§22.6.6): the answer or receipt a person sent from the modal
   // or the banner wears the alarm's color as a stripe.
   const alarmLevel = alarmRecordLevel(props.record);
@@ -802,6 +804,12 @@ function Bubble(props: {
         }
         {...(alarmLevel !== undefined ? { style: alarmStyle(alarmLook(alarmLevel).hue) } : {})}
       >
+        {/* the answer of a routine (§27.3): nobody here asked, so say where it is from */}
+        {routine !== undefined && (
+          <span className="bubble-origin">
+            {t("by the routine")} “{routine}”
+          </span>
+        )}
         {/* the quoted message (FR-178): author + one trimmed line, clickable —
             a pointer to the message, never a copy of it */}
         {quote !== undefined && (

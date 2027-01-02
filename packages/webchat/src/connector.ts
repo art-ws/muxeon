@@ -220,6 +220,8 @@ export interface WebchatVoice {
 export interface WebchatConnectorOptions {
   /** The settings editor (§26.6); absent ⇒ its endpoints answer 503. */
   readonly settings?: SettingsGateway;
+  /** The routines (§27.5); absent ⇒ likewise. */
+  readonly routines?: SettingsGateway;
   /**
    * Legacy single-operator binding (§12.1). Absent in users mode (§17.2) — the
    * identities then come from `users`, and every surface is per-user (FR-127).
@@ -840,7 +842,10 @@ export class WebchatConnector implements ChannelConnector {
     if (url.pathname === "/api/peers" && req.method === "GET") return this.handlePeers(me);
     if (url.pathname === "/api/server" && req.method === "GET") return this.handleServerInfo();
     if (url.pathname === "/api/config" || url.pathname.startsWith("/api/config/")) {
-      return this.handleSettings(url.pathname.slice("/api/config".length), req, me);
+      return this.handleSettings("settings", url.pathname.slice("/api/config".length), req, me);
+    }
+    if (url.pathname === "/api/routines" || url.pathname.startsWith("/api/routines/")) {
+      return this.handleSettings("routines", url.pathname.slice("/api/routines".length), req, me);
     }
     // history export/clear (FR-84): /api/history/<peer>/(export|clear) — matched
     // by SEGMENTS so a peer literally named "export" still pages normally.
@@ -930,12 +935,18 @@ export class WebchatConnector implements ChannelConnector {
     return json({ error: "not found" }, 404);
   }
 
-  // /api/config… (§26.6, FR-243): administrators only, whatever the method — reading the
-  // configuration tells who can reach what, which is not every user's business.
-  async handleSettings(path: string, req: Request, me: Identity): Promise<Response> {
+  // /api/config… (§26.6, FR-243) and /api/routines… (§27.5, FR-256): administrators only,
+  // whatever the method — reading them tells who can reach what and what each agent is
+  // told to do, which is not every user's business.
+  async handleSettings(
+    which: "settings" | "routines",
+    path: string,
+    req: Request,
+    me: Identity,
+  ): Promise<Response> {
     if (me.role !== "admin") return json({ error: "administrators only" }, 403);
-    const settings = this.#options.settings;
-    if (settings === undefined) return json({ error: "settings are not wired" }, 503);
+    const settings = this.#options[which];
+    if (settings === undefined) return json({ error: `${which} are not wired` }, 503);
     const body = req.method === "GET" ? undefined : await readJsonObject(req);
     const reply = await settings.handle({ method: req.method, path, body, user: me.name });
     return json(reply.body, reply.status);

@@ -510,10 +510,10 @@ describe("WS /api/ws push feed (§12.4)", () => {
     const connector = await startedConnector();
     try {
       const cookie = await login(connector);
+      // /api/config and /api/routines are the two an administrator has (§26.6, §27.5).
       for (const path of [
         "/api/lifecycle/restart",
         "/api/queues/edit",
-        "/api/routines",
         "/api/channels",
         "/api/signals",
       ]) {

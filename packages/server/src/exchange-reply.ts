@@ -6,7 +6,7 @@
 // after complete() — a crash here loses at most the reply, never the turn.
 
 import { readFile } from "node:fs/promises";
-import type { Signal } from "@muxeon/core";
+import { type Signal, answersTo } from "@muxeon/core";
 import type { BlobStore, Exchange } from "@muxeon/orchestrator";
 
 /** Extension → mime for §12.5 refs; unknown → octet-stream (FR-46). */
@@ -92,19 +92,20 @@ export async function routeExchangeReply(
   const result = await deps.route({
     id: `${message.id}:reply`,
     from: deps.agent,
-    to: message.from,
+    to: answersTo(message),
     kind: "message",
     ts: (deps.now ?? Date.now)(),
     replyTo: message.id,
     payload,
-    origin: "exchange",
+    // The chat it lands in has not seen the question: say which routine this answers.
+    origin: (message.answerTo !== undefined ? message.origin : undefined) ?? "exchange",
   });
   if (!result.ok) {
     // A reply is gated like any send — under the WIP cap (FR-104, operator's choice)
     // and under the recipient's pause (§16.2, FR-117). It was produced but not
     // delivered — never drop it silently; warn so the refusal is visible.
     warn(
-      `muxeon: warning: reply from ${deps.agent} to "${message.from}" refused (${result.code}${
+      `muxeon: warning: reply from ${deps.agent} to "${answersTo(message)}" refused (${result.code}${
         result.code === "WIP_LIMIT" ? `, limit ${result.limit}, ${result.depth} in flight` : ""
       }) — not delivered (${result.code === "AGENT_PAUSED" ? "§16.2" : "FR-104"})`,
     );

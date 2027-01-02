@@ -8,11 +8,12 @@
 
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { Cron } from "croner";
 import { type RoutineSpec, parseFrontmatter } from "./frontmatter";
+import { cronFor, wallTimeToInstant } from "./time";
 
 export interface Routine {
   readonly id: string;
+  readonly title?: string;
   /** Owning agent = the signal's `from` (§6.2). */
   readonly owner: string;
   /** Resolved recipient: explicit target, else the owner (self, §6.2). Edge-checked at route time. */
@@ -21,6 +22,8 @@ export interface Routine {
   readonly once: boolean;
   readonly at?: string;
   readonly tz?: string;
+  /** Who gets the answer (§27.3, FR-254). */
+  readonly report?: string;
   readonly enabled: boolean;
   readonly body: string;
   /** The source file path (for re-scan, CRUD, logs). */
@@ -30,6 +33,8 @@ export interface Routine {
 export interface SkippedRoutine {
   readonly path: string;
   readonly reason: string;
+  /** Whose folder it lies in. */
+  readonly owner: string;
 }
 
 export interface DiscoveryResult {
@@ -69,17 +74,19 @@ function isValidTz(tz: string): boolean {
   }
 }
 
-// Semantic validation beyond syntax: tz resolvable, cron parseable, `at` a real date.
-function semanticError(spec: RoutineSpec): string | null {
+/** Semantic validation beyond syntax: tz resolvable, cron parseable, `at` a real date. */
+export function semanticError(
+  spec: Pick<RoutineSpec, "schedule" | "once" | "at" | "tz">,
+): string | null {
   if (spec.tz !== undefined && !isValidTz(spec.tz)) return `invalid timezone "${spec.tz}"`;
   if (spec.once) {
-    if (spec.at !== undefined && Number.isNaN(Date.parse(spec.at))) {
+    if (spec.at !== undefined && Number.isNaN(wallTimeToInstant(spec.at, spec.tz))) {
       return `invalid "at" datetime "${spec.at}"`;
     }
     return null;
   }
   try {
-    new Cron(spec.schedule, spec.tz !== undefined ? { timezone: spec.tz } : {});
+    cronFor(spec.schedule, spec.tz);
   } catch (error) {
     return `invalid cron "${spec.schedule}": ${(error as Error).message}`;
   }
@@ -96,7 +103,11 @@ export function discoverCentralRoutines(options: DiscoverOptions): DiscoveryResu
     const ownerDir = join(options.routinesDir, owner);
     if (!isDir(ownerDir)) continue;
     if (!known.has(owner)) {
-      skipped.push({ path: ownerDir, reason: `unknown owner "${owner}" (not a configured agent)` });
+      skipped.push({
+        path: ownerDir,
+        reason: `unknown owner "${owner}" (not a configured agent)`,
+        owner,
+      });
       continue;
     }
     const scanned = scanOwnerDir(ownerDir, owner);
@@ -107,7 +118,7 @@ export function discoverCentralRoutines(options: DiscoverOptions): DiscoveryResu
 }
 
 /** Scan one owner's routine directory: every valid *.md loads, the rest report skipped. */
-function scanOwnerDir(ownerDir: string, owner: string): DiscoveryResult {
+export function scanOwnerDir(ownerDir: string, owner: string): DiscoveryResult {
   const routines: Routine[] = [];
   const skipped: SkippedRoutine[] = [];
   const seen = new Set<string>();
@@ -120,27 +131,33 @@ function scanOwnerDir(ownerDir: string, owner: string): DiscoveryResult {
     try {
       spec = parseFrontmatter(readFileSync(path, "utf8"));
     } catch (error) {
-      skipped.push({ path, reason: (error as Error).message });
+      skipped.push({ path, reason: (error as Error).message, owner });
       continue;
     }
     const semantic = semanticError(spec);
     if (semantic !== null) {
-      skipped.push({ path, reason: semantic });
+      skipped.push({ path, reason: semantic, owner });
       continue;
     }
     if (seen.has(spec.id)) {
-      skipped.push({ path, reason: `duplicate routine id "${spec.id}" for owner "${owner}"` });
+      skipped.push({
+        path,
+        reason: `duplicate routine id "${spec.id}" for owner "${owner}"`,
+        owner,
+      });
       continue;
     }
     seen.add(spec.id);
     routines.push({
       id: spec.id,
+      ...(spec.title !== undefined ? { title: spec.title } : {}),
       owner,
       target: spec.target ?? owner, // default self (§6.2)
       schedule: spec.schedule,
       once: spec.once,
       ...(spec.at !== undefined ? { at: spec.at } : {}),
       ...(spec.tz !== undefined ? { tz: spec.tz } : {}),
+      ...(spec.report !== undefined ? { report: spec.report } : {}),
       enabled: spec.enabled,
       body: spec.body,
       source: path,
@@ -148,6 +165,9 @@ function scanOwnerDir(ownerDir: string, owner: string): DiscoveryResult {
   }
   return { routines, skipped };
 }
+
+/** Where an agent keeps routines of its own (§6.2). */
+export const agentRoutinesDir = (cwd: string): string => join(cwd, ".muxeon", "routines");
 
 export interface MergedDiscoverOptions extends DiscoverOptions {
   /**
@@ -171,7 +191,7 @@ export function discoverRoutines(options: MergedDiscoverOptions): DiscoveryResul
   const key = (routine: Routine): string => `${routine.owner}\x00${routine.id}`;
 
   for (const [owner, cwd] of options.agentCwds ?? []) {
-    const scanned = scanOwnerDir(join(cwd, ".muxeon", "routines"), owner);
+    const scanned = scanOwnerDir(agentRoutinesDir(cwd), owner);
     for (const routine of scanned.routines) merged.set(key(routine), routine);
     skipped.push(...scanned.skipped);
   }

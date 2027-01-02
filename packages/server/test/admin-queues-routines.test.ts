@@ -4,7 +4,7 @@
 // files atomically; run-once fires outside the schedule without touching state.
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Adapter, AdapterRegistry } from "@muxeon/adapters";
@@ -175,6 +175,7 @@ describe("operator-plane: routines CRUD + run-once (§8.5, FR-20/FR-23)", () => 
         target: "researcher",
         schedule: "once",
         enabled: true,
+        place: "server",
         state: null,
       },
     ]);
@@ -246,15 +247,24 @@ describe("operator-plane: routines CRUD + run-once (§8.5, FR-20/FR-23)", () => 
     expect(pending[0]?.message.from).toBe("researcher");
     expect(pending[0]?.message.payload).toBe("Compile the nightly report.");
 
-    // state untouched: done/lastRun unset (§8.5/§10.4 governs autoruns only)
+    // the schedule's marks are untouched: no done/lastRun (§8.5/§10.4 governs autoruns only)
     const got = await call("GET", "/routines/researcher/nightly");
-    expect(got.json.state).toBeNull();
+    expect(got.json.state).toEqual({
+      last: { at: expect.any(Number), outcome: "sent", manual: true, signalId: fired.json.id },
+    });
   });
 
   test("run-once with a cross-agent target without an edge → 403 (§10.2)", async () => {
     await boot();
     const cross = "---\nid: poke\nschedule: once\ntarget: loner\n---\npoke loner\n";
-    await call("PUT", "/routines/researcher/poke", { content: cross });
+    // The command refuses such a file (§27.5); by hand it can still be made.
+    const put = await call("PUT", "/routines/researcher/poke", { content: cross });
+    expect([put.status, put.json.error]).toEqual([
+      400,
+      "invalid routine: target: there is no connection",
+    ]);
+    mkdirSync(join(dir, "routines", "researcher"), { recursive: true });
+    writeFileSync(join(dir, "routines", "researcher", "poke.md"), cross);
     const fired = await call("POST", "/routines/researcher/poke/run-once");
     expect(fired.status).toBe(403);
     expect(fired.json.code).toBe("TOPOLOGY_DENIED");

@@ -133,6 +133,8 @@ export class RendezvousCoordinator {
     // notification used to register an intent here, which "no reply windows" says
     // it must not.
     if (isNotificationOnly(message)) return;
+    // Nor a routine (§10.40): its next run is its next try, and the owner sent nothing itself.
+    if (message.origin?.startsWith("routine:") === true) return;
     const { from, to } = message;
     if (from === to) return;
     if (this.#statusOf(from) === undefined || this.#statusOf(to) === undefined) return;

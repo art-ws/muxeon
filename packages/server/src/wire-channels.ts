@@ -73,6 +73,8 @@ export interface ConnectorDeps {
   readonly prompts?: PromptStore;
   /** Editing the configuration (§26.6, FR-243); absent ⇒ the panel offers no editor. */
   readonly settings?: SettingsGateway;
+  /** The routines (§27.5, FR-256). */
+  readonly routines?: SettingsGateway;
 }
 
 /** Builds a connector from its (validated, $env-resolved) config; injectable for tests. */
@@ -140,6 +142,8 @@ export interface WireChannelsOptions {
   readonly prompts?: PromptStore;
   /** Editing the configuration (§26.6) — reachable through the panel only (§10.39). */
   readonly settings?: SettingsGateway;
+  /** The routines (§27.5, FR-256). */
+  readonly routines?: SettingsGateway;
   readonly knownAgents: readonly string[];
   /** Aborts the egress dispatcher loops (shared with the agent dispatchers). */
   readonly signal: AbortSignal;
@@ -196,6 +200,7 @@ export async function wireChannels(options: WireChannelsOptions): Promise<Channe
       ...(options.voice !== undefined ? { voice: options.voice } : {}),
       ...(options.prompts !== undefined ? { prompts: options.prompts } : {}),
       ...(options.settings !== undefined ? { settings: options.settings } : {}),
+      ...(options.routines !== undefined ? { routines: options.routines } : {}),
       ...(users.length > 0 ? { users } : {}),
       ...(identity !== undefined ? { identity } : {}),
     });
@@ -409,6 +414,7 @@ function defaultConnectorFactory(config: ChannelConfig, deps: ConnectorDeps): Ch
       ...(deps.voice !== undefined ? { voice: deps.voice } : {}),
       ...(deps.prompts !== undefined ? { prompts: deps.prompts } : {}),
       ...(deps.settings !== undefined ? { settings: deps.settings } : {}),
+      ...(deps.routines !== undefined ? { routines: deps.routines } : {}),
       ...(bind !== undefined ? { bind } : {}),
       ...(basePath !== undefined ? { basePath } : {}),
       ...(staticDir !== undefined ? { staticDir } : {}),

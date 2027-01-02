@@ -380,11 +380,14 @@ async function routines(rest: readonly string[], admin: Admin, io: CliIO): Promi
         schedule: string;
         enabled: boolean;
         target: string;
+        place?: string;
       }[];
       if (routines.length === 0) io.stdout("no routines");
       for (const r of routines) {
         io.stdout(
-          `${r.owner}/${r.id}: schedule=${r.schedule} target=${r.target} enabled=${r.enabled}`,
+          `${r.owner}/${r.id}: schedule=${r.schedule} target=${r.target} enabled=${r.enabled}${
+            r.place === "agent" ? " (from the agent's folder)" : ""
+          }`,
         );
       }
       return;

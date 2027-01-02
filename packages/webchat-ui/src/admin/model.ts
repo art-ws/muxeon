@@ -157,6 +157,8 @@ const CLAIMED: readonly Section[] = [
   { id: "people", label: "People", keys: ["users"] },
   { id: "connections", label: "Connections", keys: ["topology"] },
   { id: "channels", label: "Channels", keys: ["channels"] },
+  // Not settings: files of their own, saved one by one (§27.5).
+  { id: "routines", label: "Routines", keys: [] },
   {
     id: "rights",
     label: "Rights of agents",
@@ -174,7 +176,7 @@ export const SECTIONS: readonly Section[] = (() => {
   const claimed = new Set(CLAIMED.flatMap((section) => section.keys));
   const rest = Object.keys(CONFIG_REGISTRY.fields).filter((key) => !claimed.has(key));
   const general: Section = { id: "general", label: "General", keys: rest };
-  return [...CLAIMED.slice(0, 4), general, ...CLAIMED.slice(4)];
+  return [...CLAIMED.slice(0, 5), general, ...CLAIMED.slice(5)];
 })();
 
 export const rootField = (key: string): Field => CONFIG_REGISTRY.fields[key] as Field;

@@ -8,15 +8,19 @@ import type { RoutineRef, StateStore } from "./state";
 
 const key = (owner: string, id: string): string => `${owner}\x00${id}`;
 
-/** Remove state for every (owner,id) not present in `routines`. Returns what was pruned. */
+/**
+ * Remove state for every (owner,id) not present in `routines`, except of the owners in
+ * `keep`. Returns what was pruned.
+ */
 export async function pruneOrphans(
   routines: readonly Routine[],
   store: StateStore,
+  keep: ReadonlySet<string> = new Set(),
 ): Promise<RoutineRef[]> {
   const live = new Set(routines.map((r) => key(r.owner, r.id)));
   const pruned: RoutineRef[] = [];
   for (const ref of await store.list()) {
-    if (!live.has(key(ref.owner, ref.id))) {
+    if (!live.has(key(ref.owner, ref.id)) && !keep.has(ref.owner)) {
       await store.remove(ref.owner, ref.id);
       pruned.push(ref);
     }

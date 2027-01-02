@@ -95,13 +95,14 @@ export interface Reply {
 export async function startStand(
   options: {
     readonly fixed?: object;
+    readonly cadence?: object;
     /** What the runtime file holds at start. */
     readonly own?: object;
     readonly priority?: ConfigPriority;
     readonly dir?: string;
   } & Omit<Partial<HostOptions>, "runtime"> = {},
 ): Promise<Stand> {
-  const { fixed, own, priority, dir: given, ...rest } = options;
+  const { fixed, cadence, own, priority, dir: given, ...rest } = options;
   const dir = given ?? mkdtempSync(join(tmpdir(), "muxeon-settings-"));
   const configFile = join(dir, "muxeon.config.json");
   const port =
@@ -110,7 +111,11 @@ export async function startStand(
       : JSON.parse(readFileSync(configFile, "utf8")).channels[0].port;
   const config = {
     ...STATIC,
-    server: { ...STATIC.server, port: await freePort() },
+    server: {
+      ...STATIC.server,
+      cadence: { ...STATIC.server.cadence, ...cadence },
+      port: await freePort(),
+    },
     channels: [{ type: "webchat", port, auth: { mode: "users" } }],
     ...(priority !== undefined ? { runtimeConfig: { priority } } : {}),
     ...fixed,
