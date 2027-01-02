@@ -48,6 +48,7 @@ const page = (
       settings={settings(over)}
       reload={async () => undefined}
       onError={() => undefined}
+      expert={false}
       {...props}
     />,
   );
