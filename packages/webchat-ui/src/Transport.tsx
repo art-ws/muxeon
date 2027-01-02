@@ -8,7 +8,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { FilterNote } from "./FilterNote";
 import { MessageText } from "./MessageText";
+import { BackButton, type PhoneSearch, SearchButton, SearchRow } from "./PhoneBar";
 import { ReactionBadges } from "./Reactions";
+import { useDismiss } from "./Sheet";
 import * as api from "./api";
 import { usePinnedFeed } from "./feed-pin";
 import { matchesParties, matchesQuery, partyOptions, toggleParty } from "./filter";
@@ -30,6 +32,8 @@ export function TransportView(props: {
   to?: readonly string[];
   /** Project a changed selection into the URL (T124) — the route round-trips it back. */
   onFilters?: (from: readonly string[], to: readonly string[]) => void;
+  /** The message filter as the phone layout shows it (§25.6) — in the header. */
+  search?: PhoneSearch;
 }): React.JSX.Element {
   const [records, setRecords] = useState<readonly ChatRecord[]>([]);
   const [nextBefore, setNextBefore] = useState<string | undefined>(undefined);
@@ -94,6 +98,7 @@ export function TransportView(props: {
   return (
     <>
       <header className="chat-header">
+        <BackButton />
         <strong>{t("Transport")}</strong>
         <span className="chat-status">{t("all routed messages, read-only")}</span>
         {/* the transport-own toolbar filter (FR-71): sender / recipient multi-selects;
@@ -115,6 +120,8 @@ export function TransportView(props: {
             onClear={() => setFilters(fromSel, new Set())}
           />
         </span>
+        {props.search !== undefined && <SearchButton search={props.search} />}
+        {props.search !== undefined && <SearchRow search={props.search} />}
       </header>
       {filtering && <FilterNote hidden={merged.length - visible.length} total={merged.length} />}
       <div className="feed transport-feed" ref={feedRef} onScroll={onScroll}>
@@ -157,6 +164,7 @@ function PartyFilter(props: {
 }): React.JSX.Element {
   const t = useT();
   const [open, setOpen] = useState(false);
+  useDismiss(open, () => setOpen(false));
   const active = props.selected.size > 0;
   return (
     <span className="filter-anchor">

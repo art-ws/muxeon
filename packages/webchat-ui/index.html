@@ -2,7 +2,14 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <!-- the phone's home screen (§25.8, FR-238): opens without an address bar; the theme
+         switch repaints the color (theme.ts) -->
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Muxeon" />
+    <link rel="manifest" href="./assets/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="./assets/icon-180.png" />
     <meta name="referrer" content="no-referrer" />
     <title>Muxeon</title>
     <!-- relative paths only (§12.6): the panel works behind any reverse-proxy prefix -->

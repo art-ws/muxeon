@@ -13,14 +13,19 @@ import { useState } from "react";
 import { useT } from "./i18n-context";
 import { IconCheck, IconCode, IconCopy, IconLink } from "./icons";
 import { Markdown } from "./markdown";
+import { openHash } from "./nav";
 
 export function MessageText(props: {
   text: string;
   /** The message's deep-link hash (FR-75); absent ⇒ no link button (transport). */
   messageHash?: string;
+  /** Source instead of the rendered view — held by the bubble, whose touch menu flips it too. */
+  source?: { readonly on: boolean; readonly set: (on: boolean) => void };
 }): React.JSX.Element {
   const t = useT();
-  const [showSource, setShowSource] = useState(false);
+  const [ownSource, setOwnSource] = useState(false);
+  const showSource = props.source?.on ?? ownSource;
+  const setShowSource = props.source?.set ?? setOwnSource;
   const [copied, setCopied] = useState(false);
 
   const copy = async (): Promise<void> => {
@@ -42,7 +47,7 @@ export function MessageText(props: {
             className="msg-action"
             title={t("Go to this message's link")}
             onClick={() => {
-              location.hash = props.messageHash ?? "";
+              openHash(props.messageHash ?? "");
             }}
           >
             <IconLink size={12} />
@@ -72,7 +77,7 @@ export function MessageText(props: {
 
 // navigator.clipboard needs a secure context (https / localhost); behind a
 // plain-http proxy fall back to the legacy textarea path.
-async function copyText(text: string): Promise<void> {
+export async function copyText(text: string): Promise<void> {
   if (navigator.clipboard?.writeText !== undefined) {
     await navigator.clipboard.writeText(text);
     return;

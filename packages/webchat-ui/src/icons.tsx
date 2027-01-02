@@ -188,6 +188,21 @@ export const IconFile = (props: IconProps): React.JSX.Element => (
   </Icon>
 );
 
+/** Back to the list on a phone (§25.6) — a chevron to the left. */
+export const IconBack = (props: IconProps): React.JSX.Element => (
+  <Icon {...props}>
+    <polyline points="15 5 8 12 15 19" />
+  </Icon>
+);
+
+/** The message filter of a phone screen (§25.6) — a magnifier. */
+export const IconSearch = (props: IconProps): React.JSX.Element => (
+  <Icon {...props}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-4-4" />
+  </Icon>
+);
+
 /** The chat-header actions menu trigger (T113) — three vertical dots. */
 export const IconKebab = (props: IconProps): React.JSX.Element => (
   <Icon {...props}>

@@ -9,9 +9,11 @@
 // the panel to switch (`onSelect`) — the hash is the source of truth (§12.7).
 
 import { useEffect, useRef, useState } from "react";
+import { useDismiss } from "./Sheet";
 import * as api from "./api";
 import { useT } from "./i18n-context";
 import { IconKebab, IconPlus } from "./icons";
+import { TOUCH, matches } from "./media";
 import { ancestorsOf, depthOf, filterTopics, leafOf, topicErrorText } from "./topics";
 import type { TopicList, TopicView } from "./types";
 
@@ -44,7 +46,8 @@ export function TopicPicker(props: {
   const defaultId = props.list?.defaultId;
 
   useEffect(() => {
-    if (open) searchRef.current?.focus();
+    // a finger came to pick from the list — a keyboard over it would be in the way
+    if (open && !matches(TOUCH)) searchRef.current?.focus();
   }, [open]);
 
   const close = (): void => {
@@ -53,6 +56,7 @@ export function TopicPicker(props: {
     setMode(undefined);
     setError(undefined);
   };
+  useDismiss(open, close);
 
   // One request at a time; a refusal stays on screen in the server's words,
   // mapped to the panel's wording by code (§23.3).

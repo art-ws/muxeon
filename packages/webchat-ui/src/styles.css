@@ -16,6 +16,25 @@
   --busy: #b07d10;
   --down: #8b95a3;
   --failed: #d1242f;
+
+  /* The one scale of the panel (§25.2, FR-232); a value outside it is a bug the
+     style test catches. Bare 1px/2px are hairlines and glued-together runs. */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --r1: 8px; /* small things: code, the chart, a row under the pointer */
+  --r2: 12px; /* menus */
+  --r3: 16px; /* messages and cards */
+  --r-full: 999px; /* fields, buttons, switches */
+  --f1: 12px;
+  --f2: 13px;
+  --f3: 14px;
+  --f4: 16px;
+  --f5: 18px;
+  /* height of a control: a mouse is precise, a finger is not (§25.7) */
+  --ctl: 32px;
 }
 
 :root[data-theme="dark"] {
@@ -63,9 +82,9 @@ body,
      filter field → account circle. The brand takes the slack on the left, so
      the free strip of the bar sits there and the three right-hand elements stay
      glued together instead of drifting apart. */
-  gap: 8px;
+  gap: var(--s2);
   flex-shrink: 0;
-  padding: 8px 16px;
+  padding: var(--s2) var(--s4);
   border-bottom: 1px solid var(--border);
   background: var(--bg-raised);
   /* the bar is a LAYER above the panel (T234): the account menu hangs off its
@@ -80,7 +99,7 @@ body,
 .topbar-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   min-width: 0;
   margin-right: auto; /* the slack lives here (§12.10.2), not between the tools */
 }
@@ -100,7 +119,7 @@ body,
 .brand-logo {
   display: block;
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--r1);
 }
 
 /* the logo doubles as the sidebar collapse toggle (FR-68) */
@@ -109,7 +128,7 @@ body,
   background: none;
   padding: 0;
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--r1);
 }
 .brand-button:hover .brand-logo {
   box-shadow: 0 0 0 2px var(--accent);
@@ -119,8 +138,8 @@ body,
   display: block;
   width: 96px;
   align-self: center;
-  border-radius: 10px;
-  margin-bottom: 4px;
+  border-radius: var(--r2);
+  margin-bottom: var(--s1);
 }
 
 /* --- message filtering (T97, FR-71) ------------------------------------- */
@@ -132,19 +151,20 @@ body,
   position: relative;
   flex: 0 1 420px;
   min-width: 120px;
-  margin: 0 4px 0 0;
+  margin: 0 var(--s1) 0 0;
 }
 
 .topbar-search input {
   width: 100%;
   box-sizing: border-box;
-  padding: 7px 32px 7px 14px;
+  height: var(--ctl);
+  padding: 0 32px 0 var(--s4);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--f2);
 }
 
 .topbar-search input:focus {
@@ -167,7 +187,7 @@ body,
   border-radius: 50%;
   background: none;
   color: var(--text-dim);
-  font-size: 15px;
+  font-size: var(--f4);
   line-height: 1;
   cursor: pointer;
 }
@@ -192,15 +212,15 @@ body,
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--ctl);
+  height: var(--ctl);
   padding: 0;
   border: none;
   border-radius: 50%;
   background: none;
   color: var(--text-dim);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--f2);
   line-height: 1;
   cursor: pointer;
   text-decoration: none; /* Export JSON is an <a download> wearing this class */
@@ -239,22 +259,14 @@ body,
   color: var(--failed);
 }
 
-/* a narrow window keeps the bar in ONE row: the filter field shrinks first and
-   the tools step aside entirely (§12.10.7-Q4) — every action is still in its menu */
-@media (max-width: 720px) {
-  .topbar-tools {
-    display: none;
-  }
-}
-
 /* the hidden-count strip: a filtered list must never pass for the full one */
 .filter-note {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--s2);
   flex-shrink: 0;
-  padding: 5px 18px;
-  font-size: 12px;
+  padding: var(--s1) var(--s4);
+  font-size: var(--f1);
   color: var(--text-dim);
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
@@ -269,7 +281,7 @@ body,
 .transport-filters {
   margin-left: auto;
   display: flex;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 .filter-anchor {
@@ -281,10 +293,11 @@ body,
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text-dim);
-  border-radius: 8px;
-  padding: 4px 10px;
+  border-radius: var(--r-full);
+  min-height: var(--ctl);
+  padding: 0 var(--s3);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--f2);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -299,7 +312,7 @@ body,
 }
 
 .filter-caret {
-  font-size: 9px;
+  font-size: var(--f1);
 }
 
 .filter-menu {
@@ -313,25 +326,25 @@ body,
   min-width: 160px;
   max-height: 50vh;
   overflow-y: auto;
-  padding: 6px;
+  padding: var(--s2);
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r2);
   box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
 }
 
 .filter-option {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   border: none;
   background: none;
   color: var(--text);
   text-align: left;
-  border-radius: 8px;
-  padding: 6px 10px;
+  border-radius: var(--r1);
+  padding: var(--s2) var(--s3);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--f2);
   cursor: pointer;
   white-space: nowrap;
   text-decoration: none; /* the export item is an <a> download link (FR-84) */
@@ -368,7 +381,7 @@ body,
   height: 22px;
   flex-shrink: 0;
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--r-full);
   background: var(--bg-hover);
   cursor: pointer;
   padding: 0;
@@ -401,18 +414,18 @@ body,
 .settings-body {
   flex: 1;
   overflow-y: auto;
-  padding: 24px;
+  padding: var(--s5);
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--s5);
 }
 
 /* build info (FR-91): a quiet line pinned to the bottom of the settings page */
 .settings-footer {
   margin-top: auto;
-  padding-top: 8px;
+  padding-top: var(--s2);
   text-align: center;
-  font-size: 12px;
+  font-size: var(--f1);
   color: var(--text-dim);
   user-select: text;
 }
@@ -423,24 +436,24 @@ body,
   margin: 0 auto;
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 6px 18px 14px;
+  border-radius: var(--r3);
+  padding: var(--s2) var(--s4) var(--s4);
 }
 
 .settings-section h2 {
-  font-size: 13px;
+  font-size: var(--f2);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-dim);
-  margin: 12px 0 4px;
+  margin: var(--s3) 0 var(--s1);
 }
 
 .settings-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 10px 0;
+  gap: var(--s4);
+  padding: var(--s3) 0;
   border-top: 1px solid var(--border);
 }
 
@@ -452,11 +465,11 @@ body,
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 14px;
+  font-size: var(--f3);
 }
 
 .settings-hint {
-  font-size: 12px;
+  font-size: var(--f1);
   color: var(--text-dim);
 }
 
@@ -465,17 +478,17 @@ body,
 /* what the section is for, once, above the rows */
 .settings-note {
   margin: 0 0 2px;
-  font-size: 12px;
+  font-size: var(--f1);
   color: var(--text-dim);
 }
 
 /* the scope headings ("Chat actions" / "Panel") inside the section */
 .settings-subhead {
-  font-size: 12px;
+  font-size: var(--f1);
   font-weight: 600;
   letter-spacing: 0.04em;
   color: var(--text-dim);
-  margin: 14px 0 0;
+  margin: var(--s4) 0 0;
 }
 
 /* the row shows the SAME icon the button will carry — the list is a preview of
@@ -495,10 +508,10 @@ body,
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  border-radius: 8px;
-  padding: 6px 10px;
+  border-radius: var(--r1);
+  padding: var(--s2) var(--s3);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--f2);
   cursor: pointer;
 }
 
@@ -507,17 +520,17 @@ body,
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 6px 0 2px;
+  padding: var(--s2) 0 2px;
   border-top: 1px solid var(--border);
 }
 
 .agent-check {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 8px;
-  font-size: 14px;
+  gap: var(--s3);
+  padding: var(--s2) var(--s2);
+  border-radius: var(--r1);
+  font-size: var(--f3);
 }
 
 .agent-check:hover {
@@ -532,7 +545,7 @@ body,
 .agent-check .peer-avatar {
   width: 24px;
   height: 24px;
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 /* --- login ------------------------------------------------------------ */
@@ -546,32 +559,32 @@ body,
 .login-card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
   width: 280px;
-  padding: 28px;
+  padding: var(--s5);
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r2);
 }
 
 .login-card h1 {
-  margin: 0 0 4px;
-  font-size: 20px;
+  margin: 0 0 var(--s1);
+  font-size: var(--f5);
   text-align: center;
 }
 
 .login-card input {
-  padding: 10px;
-  border-radius: 8px;
+  padding: var(--s3);
+  border-radius: var(--r1);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
 }
 
 .login-card button {
-  padding: 10px 16px;
+  padding: var(--s3) var(--s4);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--accent);
   color: #fff;
   font-weight: 600;
@@ -586,7 +599,7 @@ body,
 .error {
   color: var(--failed);
   margin: 0;
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 /* --- layout ----------------------------------------------------------- */
@@ -616,15 +629,15 @@ body,
 
 .peer-empty {
   color: var(--text-dim);
-  padding: 12px 16px;
+  padding: var(--s3) var(--s4);
 }
 
 .peer-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   width: 100%;
-  padding: 10px 12px;
+  padding: var(--s3) var(--s3);
   border: none;
   background: none;
   color: var(--text);
@@ -656,7 +669,7 @@ body,
 
 .peer-preview {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--f1);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -665,10 +678,10 @@ body,
 .unread-badge {
   background: var(--accent);
   color: #fff;
-  border-radius: 10px;
-  font-size: 11px;
+  border-radius: var(--r-full);
+  font-size: var(--f1);
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 1px var(--s2);
 }
 
 .status-dot {
@@ -725,7 +738,7 @@ body,
 }
 .rz-arrow {
   color: var(--failed);
-  font-size: 11px;
+  font-size: var(--f1);
   font-weight: 700;
 }
 /* An agent whose queue has reached its WIP cap (FR-104): red name, both places. */
@@ -761,13 +774,13 @@ body,
 .paused-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
   flex-shrink: 0;
-  padding: 1px 7px 1px 5px;
+  padding: 1px var(--s2) 1px var(--s1);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--f1);
   font-weight: 600;
   text-transform: lowercase;
 }
@@ -787,7 +800,7 @@ body,
 .peer-list.collapsed .peer-row {
   position: relative; /* anchors the unread badge to the button corner */
   justify-content: center;
-  padding: 8px 0;
+  padding: var(--s2) 0;
 }
 
 /* The rail circles read as slightly domed, not as flat discs (T226): a light
@@ -846,7 +859,7 @@ body,
 /* a group header row: the chevron + a folder icon + the name — no status dot,
    no unread, no queue (a group is an input-only broadcast target) */
 .peer-row.group-row {
-  gap: 6px;
+  gap: var(--s2);
 }
 .peer-row.group-row.selected {
   background: var(--bg-hover);
@@ -879,7 +892,7 @@ body,
 .group-label {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   flex: 1;
   min-width: 0;
   cursor: pointer;
@@ -911,8 +924,8 @@ body,
   z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 12px 10px;
+  gap: var(--s3);
+  padding: var(--s3);
   background: var(--bg-raised);
   border-bottom: 1px solid var(--border);
 }
@@ -926,13 +939,14 @@ body,
 .agent-filter-search input {
   width: 100%;
   box-sizing: border-box;
-  padding: 6px 28px 6px 12px;
+  height: var(--ctl);
+  padding: 0 var(--s5) 0 var(--s4);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 12px;
+  font-size: var(--f2);
 }
 
 .agent-filter-search input:focus {
@@ -947,24 +961,28 @@ body,
 .agent-filter-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 
 /* the all/online switch: two sides in one pill, the picked one lit */
 .agent-filter-modes {
   display: inline-flex;
+  gap: 2px;
+  height: var(--ctl);
+  padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 999px;
-  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--bg);
 }
 
 .agent-filter-mode {
   border: none;
   background: none;
+  border-radius: var(--r-full);
   color: var(--text-dim);
-  padding: 3px 12px;
+  padding: 0 var(--s3);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--f2);
   cursor: pointer;
 }
 
@@ -982,21 +1000,21 @@ body,
 .agent-filter-count {
   margin-left: auto;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--f1);
 }
 
 /* a collapsible section header ("Tags") over the flat tag rows */
 .peer-section-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s2);
   width: 100%;
-  padding: 8px 12px 4px;
+  padding: var(--s2) var(--s3) var(--s1);
   border: none;
   background: none;
   color: var(--text-dim);
   text-transform: uppercase;
-  font-size: 11px;
+  font-size: var(--f1);
   letter-spacing: 0.04em;
   cursor: pointer;
 }
@@ -1025,7 +1043,7 @@ body,
   align-self: center;
   width: 24px;
   height: 1px;
-  margin: 4px 0;
+  margin: var(--s1) 0;
   background: var(--border);
 }
 
@@ -1034,7 +1052,7 @@ body,
 /* a server sub-header: the link marker + a monitor glyph + the import name —
    not addressable, so a plain div (no hover affordance beyond the tooltip) */
 .peer-row.server-row {
-  gap: 6px;
+  gap: var(--s2);
   cursor: default;
   color: var(--text-dim);
 }
@@ -1117,10 +1135,10 @@ body,
   flex-direction: column;
   gap: 2px;
   min-width: 160px;
-  padding: 6px;
+  padding: var(--s2);
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r2);
   box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
 }
 .filter-option.danger:hover {
@@ -1158,7 +1176,7 @@ body,
    transparent endpoints so it layers over hover/selected and both themes */
 .peer-row.peer-accent {
   border-left: 3px solid var(--peer-color);
-  padding-left: 9px; /* 12px visual padding preserved next to the 3px edge */
+  padding-left: var(--s2); /* 12px visual padding preserved next to the 3px edge */
   background: linear-gradient(
     90deg,
     color-mix(in srgb, var(--peer-color) 14%, transparent) 0%,
@@ -1332,8 +1350,8 @@ body,
 .chat-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 7px 18px;
+  gap: var(--s3);
+  padding: var(--s2) var(--s4);
   border-bottom: 1px solid var(--border);
   background: var(--bg-raised);
   /* the header is a LAYER above the feed (T116): its popovers (kebab, the
@@ -1345,28 +1363,35 @@ body,
 
 .chat-status {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--f1);
   /* the histogram (flex:1) must never squeeze the status onto a second line */
   white-space: nowrap;
   flex: 0 0 auto;
 }
 
-/* the session clock (§5.5, FR-197): "up 3d · quiet 2h" between the status and the
-   token meter. Dimmer than the status — it answers "for how long", which one reads
-   after the status, not instead of it; tabular numerals so the spans do not jitter
-   as they tick. Never wraps and never squeezes: the histogram owns the free space. */
-.session-clock {
-  color: var(--text-dim);
-  opacity: 0.75;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  flex: 0 0 auto;
-  cursor: default;
+/* One row on a desk: the two halves of the header (§25.6) are only wrappers there —
+   their pieces sit in the row as if nothing held them. */
+.chat-title,
+.chat-sub {
+  display: contents;
 }
 
-.session-clock-sep {
-  opacity: 0.6;
+/* a busy agent that has gone quiet (§25.4) — the one span the header still prints */
+.stalled-chip {
+  flex: 0 0 auto;
+  padding: 1px var(--s2);
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--busy) 16%, transparent);
+  color: var(--text);
+  font-size: var(--f1);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* printed everywhere, shown by the phone layout only (§25.6) */
+.phone-only,
+.back-button {
+  display: none;
 }
 
 /* the per-second "thinking…" timer (FR-63) */
@@ -1382,7 +1407,7 @@ body,
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: var(--s4);
 }
 
 /* The histogram box takes the free horizontal space (basis 0 — its own content must
@@ -1392,17 +1417,23 @@ body,
 .token-hist {
   flex: 1 1 0;
   min-width: 0;
-  height: 22px;
   line-height: 0;
   display: flex;
   justify-content: flex-end;
   overflow: hidden;
 }
+/* the faint marks of the silent slots (§25.3) */
+.token-hist-base {
+  stroke: var(--text);
+  opacity: 0.18;
+}
+
 /* never SHRINK the drawing: it is sized in real pixels, and a flex shrink would
    rescale the whole viewBox (the stretching T344 removed). Too wide for the box —
    because the box was never measured — it gets CROPPED from the left instead. */
 .token-hist svg {
   display: block;
+  border-radius: var(--r1);
   flex: 0 0 auto;
 }
 
@@ -1413,14 +1444,14 @@ body,
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   cursor: help;
 }
 
 /* the mental-health orb: colour set inline (green→yellow→red), a slow calm pulse */
 .token-orb {
-  width: 16px;
-  height: 16px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   display: block;
   flex: 0 0 auto;
@@ -1443,7 +1474,7 @@ body,
 }
 
 .token-orb-label {
-  font-size: 11px;
+  font-size: var(--f2);
   color: var(--text-dim);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
@@ -1458,11 +1489,15 @@ body,
   border: none;
   background: none;
   color: var(--text-dim);
-  border-radius: 8px;
-  padding: 4px 6px;
+  border-radius: 50%;
+  width: var(--ctl);
+  height: var(--ctl);
+  flex-shrink: 0;
+  padding: 0;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
 }
 
 .kebab-button:hover,
@@ -1489,7 +1524,7 @@ body,
 .feed {
   flex: 1;
   overflow-y: auto;
-  padding: 16px 18px;
+  padding: var(--s4) var(--s4);
 }
 
 /* the sentence being read aloud (§24.7, FR-229) — quiet on purpose: it is read along with,
@@ -1503,7 +1538,7 @@ body,
 .feed-content {
   display: flex;
   flex-direction: column;
-  gap: 14px; /* messages breathe (T223) — the transport log keeps its own tight gap */
+  gap: var(--s4); /* messages breathe (T223) — the transport log keeps its own tight gap */
 }
 
 /* deep-linked message flash (T107, FR-75) — an accent ring fading out */
@@ -1526,10 +1561,10 @@ body,
   background: var(--bg-raised);
   color: var(--text-dim);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 4px 14px;
+  border-radius: var(--r3);
+  padding: var(--s1) var(--s4);
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 .bubble-row {
@@ -1542,8 +1577,8 @@ body,
 .bubble {
   position: relative;
   max-width: 70%;
-  padding: 8px 12px;
-  border-radius: 12px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r3);
   background: var(--theirs);
   word-break: break-word;
 }
@@ -1559,8 +1594,8 @@ body,
 .bubble-quote {
   display: block;
   width: 100%;
-  margin: 0 0 6px;
-  padding: 4px 8px;
+  margin: 0 0 var(--s2);
+  padding: var(--s1) var(--s2);
   border: none;
   border-left: 3px solid var(--accent);
   border-radius: 4px;
@@ -1581,7 +1616,7 @@ body,
 
 .bubble-quote-author {
   display: block;
-  font-size: 11px;
+  font-size: var(--f1);
   font-weight: 700;
   color: var(--accent);
 }
@@ -1593,7 +1628,7 @@ body,
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 12px;
+  font-size: var(--f1);
   color: var(--text-dim);
 }
 
@@ -1602,19 +1637,19 @@ body,
 .reply-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
   width: 100%;
   box-sizing: border-box;
-  padding: 5px 10px;
+  padding: var(--s1) var(--s3);
   border-left: 3px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r1);
   background: color-mix(in srgb, var(--accent) 10%, var(--bg-raised));
   color: var(--text-dim);
 }
 
 .reply-chip-author {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--f1);
   font-weight: 700;
   color: var(--accent);
 }
@@ -1634,7 +1669,7 @@ body,
 }
 
 .markdown p {
-  margin: 0 0 6px;
+  margin: 0 0 var(--s2);
 }
 
 .markdown h1,
@@ -1643,31 +1678,31 @@ body,
 .markdown h4,
 .markdown h5,
 .markdown h6 {
-  margin: 8px 0 6px;
+  margin: var(--s2) 0 var(--s2);
   line-height: 1.25;
 }
 .markdown h1 {
-  font-size: 17px;
+  font-size: var(--f5);
 }
 .markdown h2 {
-  font-size: 16px;
+  font-size: var(--f4);
 }
 .markdown h3,
 .markdown h4,
 .markdown h5,
 .markdown h6 {
-  font-size: 15px;
+  font-size: var(--f4);
 }
 
 .markdown ul,
 .markdown ol {
-  margin: 0 0 6px;
-  padding-left: 22px;
+  margin: 0 0 var(--s2);
+  padding-left: var(--s5);
 }
 
 .markdown blockquote {
-  margin: 0 0 6px;
-  padding: 2px 0 2px 10px;
+  margin: 0 0 var(--s2);
+  padding: 2px 0 2px var(--s3);
   border-left: 3px solid var(--border);
   color: var(--text-dim);
 }
@@ -1675,7 +1710,7 @@ body,
 .markdown hr {
   border: none;
   border-top: 1px solid var(--border);
-  margin: 8px 0;
+  margin: var(--s2) 0;
 }
 
 .markdown a {
@@ -1685,22 +1720,22 @@ body,
 .markdown code,
 .msg-source {
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12.5px;
+  font-size: var(--f2);
 }
 
 .markdown code {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: 4px;
-  padding: 0 4px;
+  padding: 0 var(--s1);
 }
 
 .markdown pre.code-block {
-  margin: 0 0 6px;
-  padding: 8px 10px;
+  margin: 0 0 var(--s2);
+  padding: var(--s2) var(--s3);
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r1);
   overflow-x: auto;
 }
 
@@ -1714,7 +1749,7 @@ body,
 /* GFM tables (FR-98) */
 .markdown .md-table {
   border-collapse: collapse;
-  margin: 0 0 6px;
+  margin: 0 0 var(--s2);
   display: block;
   width: max-content;
   max-width: 100%;
@@ -1725,8 +1760,11 @@ body,
 .markdown .md-table th,
 .markdown .md-table td {
   border: 1px solid var(--border);
-  padding: 4px 8px;
+  padding: var(--s1) var(--s2);
   text-align: left;
+  /* a word is never cut to make a column fit — the table scrolls instead (§25.7) */
+  word-break: normal;
+  overflow-wrap: normal;
 }
 
 .markdown .md-table th {
@@ -1743,7 +1781,7 @@ body,
   display: block;
   overflow-x: auto;
   overflow-y: hidden;
-  margin: 0 0 6px;
+  margin: 0 0 var(--s2);
   padding: 2px 0;
 }
 
@@ -1754,7 +1792,7 @@ body,
 /* Mermaid diagrams (FR-100): center the rendered SVG; the pending/error fallback
    reuses the code-block look, with a subtle hint while the diagram loads */
 .markdown .mermaid-block {
-  margin: 0 0 6px;
+  margin: 0 0 var(--s2);
   overflow-x: auto;
   text-align: center;
 }
@@ -1780,7 +1818,7 @@ body,
   top: -10px;
   right: 8px;
   display: flex;
-  gap: 4px;
+  gap: var(--s1);
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -1795,9 +1833,9 @@ body,
   border: 1px solid var(--border);
   background: var(--bg-raised);
   color: var(--text-dim);
-  border-radius: 6px;
-  padding: 1px 7px;
-  font-size: 11px;
+  border-radius: var(--r1);
+  padding: 1px var(--s2);
+  font-size: var(--f1);
   line-height: 1.5;
   cursor: pointer;
 }
@@ -1812,12 +1850,20 @@ body,
   border-color: var(--accent);
 }
 
+/* One row (§25.5): what one can do with the message on the left, when it came on the
+   right. The buttons are there — only unseen — so the row never costs an extra line. */
+.bubble-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  margin-top: var(--s1);
+}
+
 .bubble-meta {
-  display: block;
-  margin-top: 4px;
-  font-size: 10px;
+  margin-left: auto;
+  font-size: var(--f1);
   color: var(--text-dim);
-  text-align: right;
 }
 
 /* "from → to" ahead of the time (FR-148) — same idiom as .transport-route */
@@ -1834,17 +1880,17 @@ body,
 
 .media {
   max-width: 100%;
-  border-radius: 8px;
-  margin-top: 6px;
+  border-radius: var(--r1);
+  margin-top: var(--s2);
   display: block;
 }
 
 .file-card {
   display: inline-block;
-  margin-top: 6px;
-  padding: 8px 10px;
+  margin-top: var(--s2);
+  padding: var(--s2) var(--s3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r1);
   color: var(--text);
   text-decoration: none;
   background: var(--bg-raised);
@@ -1852,7 +1898,7 @@ body,
 
 .file-size {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 /* --- composer ----------------------------------------------------------- */
@@ -1866,16 +1912,16 @@ body,
   position: relative;
   align-self: end;
   justify-self: center;
-  margin-bottom: 14px;
+  margin-bottom: var(--s4);
   z-index: 3;
   width: min(880px, calc(100% - 28px));
   display: flex;
-  gap: 10px;
+  gap: var(--s3);
   align-items: flex-end;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding: var(--s3) var(--s3);
   border: 1px solid color-mix(in srgb, var(--text) 13%, transparent);
-  border-radius: 22px;
+  border-radius: 24px;
   background: color-mix(in srgb, var(--bg-raised) 55%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(1.7);
   backdrop-filter: blur(24px) saturate(1.7);
@@ -1903,7 +1949,7 @@ body,
    canvas, the +/mic/send row settles at the bottom (the reference layout). */
 .composer.expanded {
   align-self: stretch; /* the whole feed cell — header and messages stay clear */
-  margin: 14px 0;
+  margin: var(--s4) 0;
   flex-direction: column;
   align-items: stretch;
   flex-wrap: nowrap;
@@ -1912,24 +1958,27 @@ body,
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto 1fr auto auto auto;
   grid-template-rows: minmax(0, 1fr) auto;
   grid-template-areas:
-    "text text text text"
-    "plus . mic send";
+    "text text text text text"
+    "plus . mic voice send";
 }
 .composer.expanded .composer-shell textarea {
   grid-area: text;
   height: 100%;
   max-height: none;
   resize: none;
-  padding: 10px 8px 10px 8px;
+  padding: var(--s3) var(--s2) var(--s3) var(--s2);
 }
 .composer.expanded .plus-anchor {
   grid-area: plus;
 }
 .composer.expanded .composer-shell > .icon-button {
   grid-area: mic;
+}
+.composer.expanded .composer-shell > .icon-button + .icon-button {
+  grid-area: voice;
 }
 .composer.expanded .composer-shell > .send-button {
   grid-area: send;
@@ -1980,10 +2029,10 @@ body,
   flex-direction: column;
   gap: 2px;
   min-width: 200px;
-  padding: 6px;
+  padding: var(--s2);
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--r3);
   box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
 }
 
@@ -1997,15 +2046,15 @@ body,
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   border: none;
   background: none;
   color: var(--text);
   text-align: left;
-  border-radius: 10px;
-  padding: 8px 12px;
+  border-radius: var(--r2);
+  padding: var(--s2) var(--s3);
   font: inherit;
-  font-size: 13.5px;
+  font-size: var(--f3);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -2037,14 +2086,14 @@ body,
 
 .menu-separator {
   height: 1px;
-  margin: 4px 8px;
+  margin: var(--s1) var(--s2);
   background: var(--border);
 }
 
 .command-output {
   width: 100%;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r2);
   background: var(--bg);
   overflow: hidden;
 }
@@ -2053,28 +2102,28 @@ body,
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 4px 10px;
+  padding: var(--s1) var(--s3);
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 .command-output pre {
   margin: 0;
-  padding: 8px 10px;
+  padding: var(--s2) var(--s3);
   max-height: 320px;
   overflow: auto;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--f1);
   line-height: 1.4;
   white-space: pre; /* as-is: no wrapping, no formatting (FR-66) */
 }
 
 /* the raw-mode note under the composer (FR-88, §14.3) */
 .composer-note {
-  margin: 6px 12px 0;
-  font-size: 12px;
+  margin: var(--s2) var(--s3) 0;
+  font-size: var(--f1);
   line-height: 1.4;
   color: var(--text-dim);
 }
@@ -2085,7 +2134,7 @@ body,
   max-width: 100%;
   overflow-x: auto;
   font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-size: var(--f1);
   line-height: 1.4;
   white-space: pre; /* as-is: no wrapping, no markdown (§14.3) */
 }
@@ -2100,7 +2149,7 @@ body,
   resize: vertical;
   min-height: 38px;
   max-height: 50vh;
-  padding: 8px 4px;
+  padding: var(--s2) var(--s1);
   border: none;
   outline: none;
   background: transparent;
@@ -2114,7 +2163,7 @@ body,
    floating glass card carries the visual pill, focus rings the card itself */
 .composer-shell {
   display: flex;
-  gap: 6px;
+  gap: var(--s2);
   align-items: flex-end;
   width: 100%;
   padding: 0;
@@ -2130,7 +2179,7 @@ body,
   display: grid;
   place-items: center;
   border-radius: 50%;
-  font-size: 19px;
+  font-size: var(--f5);
   line-height: 1;
   cursor: pointer;
   padding: 0;
@@ -2173,19 +2222,19 @@ body,
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--s2);
   width: 100%;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
   background: var(--bg-hover);
   border: 1px solid var(--border);
-  border-radius: 999px; /* pill chips match the shell (T94) */
-  font-size: 12px;
+  border-radius: var(--r-full); /* pill chips match the shell (T94) */
+  font-size: var(--f1);
 }
 
 .chip-remove {
@@ -2193,7 +2242,7 @@ body,
   background: none;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--f3);
   padding: 0;
 }
 
@@ -2201,7 +2250,7 @@ body,
 .chip.chip-image {
   position: relative;
   padding: 0;
-  border-radius: 12px;
+  border-radius: var(--r2);
 }
 
 .chip-thumb {
@@ -2209,7 +2258,7 @@ body,
   height: 56px;
   max-width: 140px;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--r2);
 }
 
 .chip-remove-overlay {
@@ -2224,7 +2273,7 @@ body,
   background: var(--bg-raised);
   border: 1px solid var(--border);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--f1);
   line-height: 1;
   box-shadow: 0 1px 4px rgb(0 0 0 / 20%);
 }
@@ -2242,7 +2291,7 @@ body,
   color: var(--text);
   padding: 0;
   cursor: pointer;
-  font-size: 16px;
+  font-size: var(--f4);
 }
 
 .icon-button:hover {
@@ -2275,7 +2324,7 @@ body,
 dialog.popup-dialog {
   position: relative;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--r3);
   padding: 0;
   margin: 0;
   overflow: hidden;
@@ -2295,7 +2344,7 @@ dialog.popup-dialog {
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
-  padding: 12px 14px;
+  padding: var(--s3) var(--s4);
   border-bottom: 1px solid var(--border);
 }
 
@@ -2316,7 +2365,7 @@ dialog.popup-dialog {
    gesture aimed at the window, not at its text */
 .popup-title {
   font-weight: 600;
-  font-size: 14px;
+  font-size: var(--f3);
   user-select: none;
 }
 
@@ -2334,29 +2383,29 @@ dialog.camera-dialog {
   color: var(--text);
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 16px;
+  border-radius: var(--r2);
+  padding: var(--s4);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
   max-width: min(640px, 90vw);
 }
 
 .camera-preview {
   width: 100%;
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: #000;
 }
 
 .camera-controls {
   display: flex;
-  gap: 10px;
+  gap: var(--s3);
   justify-content: center;
 }
 
 .camera-controls button {
-  padding: 8px 14px;
-  border-radius: 8px;
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r1);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
@@ -2367,7 +2416,7 @@ dialog.camera-dialog {
    is the emulator's host — it gets no padding of its own, xterm owns the box. */
 .console-note {
   font-weight: 400;
-  font-size: 12px;
+  font-size: var(--f1);
   color: var(--text-dim);
 }
 
@@ -2382,13 +2431,13 @@ dialog.camera-dialog {
 .console-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 8px;
+  gap: var(--s2);
+  padding: var(--s1) var(--s3);
+  border-radius: var(--r1);
   border: 1px solid var(--border);
   background: var(--bg);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--f1);
   cursor: pointer;
 }
 
@@ -2398,7 +2447,7 @@ dialog.camera-dialog {
 
 /* "Reconnect" is a worded button among round icon ones — it keeps its own air */
 .console-actions .console-button {
-  margin-right: 6px;
+  margin-right: var(--s2);
 }
 
 .console-pane {
@@ -2406,7 +2455,7 @@ dialog.camera-dialog {
   min-height: 0;
   width: 100%;
   box-sizing: border-box;
-  padding: 8px;
+  padding: var(--s2);
   overflow: hidden; /* the terminal scrolls itself — the box never does */
   background: #0b0d10;
   display: flex;
@@ -2440,16 +2489,16 @@ dialog.camera-dialog {
 }
 
 .transport-feed .feed-content {
-  gap: 10px; /* the log breathes too (T225) — denser than the chat's 14px */
+  gap: var(--s3); /* the log breathes too (T225) — denser than the chat's 14px */
 }
 
 /* ONE column (T225): the message spans the full width and the meta line sits
    under it, the way chat bubbles are built — no hanging second column */
 .transport-row {
   position: relative; /* hosts the msg-actions overlay (FR-61) */
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: 13px;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r1);
+  font-size: var(--f2);
   background: var(--bg-raised);
 }
 
@@ -2459,9 +2508,9 @@ dialog.camera-dialog {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: flex-end;
-  gap: 6px;
-  margin-top: 4px;
-  font-size: 10px;
+  gap: var(--s2);
+  margin-top: var(--s1);
+  font-size: var(--f1);
   color: var(--text-dim);
 }
 .transport-meta .transport-badge {
@@ -2485,11 +2534,11 @@ dialog.camera-dialog {
 }
 
 .transport-badge {
-  padding: 0 6px;
-  border-radius: 10px;
+  padding: 0 var(--s2);
+  border-radius: var(--r2);
   border: 1px solid var(--border);
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--f1);
   white-space: nowrap;
 }
 
@@ -2512,7 +2561,7 @@ dialog.camera-dialog {
 .transport-empty {
   color: var(--text-dim);
   text-align: center;
-  margin-top: 24px;
+  margin-top: var(--s5);
 }
 
 /* --- command-fanout: slash command → selection (§15.8, FR-115) ----------- */
@@ -2521,7 +2570,7 @@ dialog.camera-dialog {
 .broadcast-actions {
   display: flex;
   justify-content: flex-end;
-  padding: 6px 16px 0;
+  padding: var(--s2) var(--s4) 0;
   /* it shares the feed cell with the floating composer (T223): it sits just
      above the card instead of hiding under it, and only the button itself
      takes clicks — the strip must not eat them on the messages behind */
@@ -2532,10 +2581,10 @@ dialog.camera-dialog {
 }
 .cmdfan-launch {
   pointer-events: auto;
-  font-size: 13px;
-  padding: 5px 12px;
+  font-size: var(--f2);
+  padding: var(--s1) var(--s3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--bg-raised);
   color: var(--text);
   cursor: pointer;
@@ -2550,7 +2599,7 @@ dialog.cmdfan-dialog {
   max-height: 88vh;
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--bg-raised);
   color: var(--text);
   box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
@@ -2561,10 +2610,10 @@ dialog.cmdfan-dialog::backdrop {
 .cmdfan-panel {
   overflow: auto;
   max-height: 88vh;
-  padding: 16px 18px;
+  padding: var(--s4) var(--s4);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
 }
 .cmdfan-head {
   display: flex;
@@ -2574,7 +2623,7 @@ dialog.cmdfan-dialog::backdrop {
 .cmdfan-close {
   border: none;
   background: none;
-  font-size: 22px;
+  font-size: var(--f5);
   line-height: 1;
   color: var(--text-dim);
   cursor: pointer;
@@ -2585,10 +2634,10 @@ dialog.cmdfan-dialog::backdrop {
 .cmdfan-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
 }
 .cmdfan-label {
-  font-size: 12px;
+  font-size: var(--f1);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--text-dim);
@@ -2596,16 +2645,16 @@ dialog.cmdfan-dialog::backdrop {
 .cmdfan-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--s2);
   align-items: center;
 }
 .cmdfan-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 13px;
+  gap: var(--s2);
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r-full);
+  font-size: var(--f2);
   background: var(--bg-hover);
   border: 1px solid var(--border);
 }
@@ -2620,7 +2669,7 @@ dialog.cmdfan-dialog::backdrop {
   background: none;
   color: var(--text-dim);
   cursor: pointer;
-  font-size: 15px;
+  font-size: var(--f4);
   line-height: 1;
   padding: 0;
 }
@@ -2632,14 +2681,14 @@ dialog.cmdfan-dialog::backdrop {
   background: var(--bg);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 5px 8px;
+  border-radius: var(--r1);
+  padding: var(--s1) var(--s2);
   font: inherit;
 }
 .cmdfan-cmd {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s1);
 }
 .cmdfan-slash {
   color: var(--text-dim);
@@ -2651,16 +2700,16 @@ dialog.cmdfan-dialog::backdrop {
 }
 .cmdfan-recipients {
   border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: var(--s3);
 }
 .cmdfan-count {
-  font-size: 13px;
+  font-size: var(--f2);
   color: var(--text-dim);
 }
 .cmdfan-recipients ul {
-  margin: 6px 0 0;
-  padding-left: 18px;
-  font-size: 13px;
+  margin: var(--s2) 0 0;
+  padding-left: var(--s4);
+  font-size: var(--f2);
   max-height: 22vh;
   overflow: auto;
 }
@@ -2670,25 +2719,25 @@ dialog.cmdfan-dialog::backdrop {
 }
 .cmdfan-warn {
   color: #c98a1b;
-  font-size: 13px;
+  font-size: var(--f2);
 }
 .cmdfan-error {
   color: #e06c6c;
-  font-size: 13px;
+  font-size: var(--f2);
   border: 1px solid #e06c6c;
-  border-radius: 8px;
-  padding: 6px 8px;
+  border-radius: var(--r1);
+  padding: var(--s2) var(--s2);
 }
 .cmdfan-results {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s1);
   border-top: 1px solid var(--border);
-  padding-top: 10px;
+  padding-top: var(--s3);
 }
 .cmdfan-results summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: var(--f2);
 }
 .cmdfan-ok > summary {
   color: #4bbf73;
@@ -2697,31 +2746,31 @@ dialog.cmdfan-dialog::backdrop {
   color: #e06c6c;
 }
 .cmdfan-results pre {
-  margin: 4px 0 8px;
-  padding: 8px;
+  margin: var(--s1) 0 var(--s2);
+  padding: var(--s2);
   background: var(--bg);
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: var(--r1);
+  font-size: var(--f1);
   white-space: pre-wrap;
   overflow-x: auto;
 }
 .cmdfan-foot {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
   justify-content: flex-end;
   border-top: 1px solid var(--border);
-  padding-top: 12px;
+  padding-top: var(--s3);
 }
 .cmdfan-confirm {
   margin-right: auto;
-  font-size: 13px;
+  font-size: var(--f2);
   color: var(--text-dim);
 }
 .cmdfan-run {
-  padding: 6px 16px;
+  padding: var(--s2) var(--s4);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--accent);
   color: #fff;
   cursor: pointer;
@@ -2732,9 +2781,9 @@ dialog.cmdfan-dialog::backdrop {
   cursor: not-allowed;
 }
 .cmdfan-foot button:not(.cmdfan-run) {
-  padding: 6px 14px;
+  padding: var(--s2) var(--s4);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--bg-raised);
   color: var(--text);
   cursor: pointer;
@@ -2750,19 +2799,18 @@ dialog.cmdfan-dialog::backdrop {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  margin-top: 5px;
+  gap: var(--s1);
 }
 
 .reaction-badge {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--s1);
   border: 1px solid var(--border);
   background: var(--bg-raised);
-  border-radius: 11px;
-  padding: 1px 7px;
-  font-size: 12px;
+  border-radius: var(--r-full);
+  padding: 1px var(--s2);
+  font-size: var(--f1);
   line-height: 1.5;
   cursor: pointer;
 }
@@ -2771,14 +2819,13 @@ dialog.cmdfan-dialog::backdrop {
    rides INSIDE the meta line of a transport row, so it neither adds a row nor
    pretends to be a place where a reaction can be placed. */
 .reaction-bar-static {
-  margin-top: 0;
-  gap: 3px;
+  gap: var(--s1);
 }
 
 .reaction-badge.static {
   cursor: default;
-  padding: 0 5px;
-  font-size: 11px;
+  padding: 0 var(--s1);
+  font-size: var(--f1);
 }
 
 /* What the viewer placed themselves — otherwise nobody can tell (§19.9). */
@@ -2788,7 +2835,7 @@ dialog.cmdfan-dialog::backdrop {
 }
 
 .reaction-count {
-  font-size: 11px;
+  font-size: var(--f1);
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
 }
@@ -2799,8 +2846,8 @@ dialog.cmdfan-dialog::backdrop {
   border: 1px solid var(--border);
   background: var(--bg-raised);
   color: var(--text-dim);
-  border-radius: 11px;
-  padding: 1px 6px;
+  border-radius: var(--r-full);
+  padding: 1px var(--s2);
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.15s;
@@ -2813,7 +2860,7 @@ dialog.cmdfan-dialog::backdrop {
 }
 
 .reaction-error {
-  font-size: 11px;
+  font-size: var(--f1);
   color: var(--failed);
 }
 
@@ -2823,33 +2870,33 @@ dialog.reaction-dialog {
   height: auto;
   max-height: min(70vh, 520px);
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: var(--s3) var(--s3);
 }
 
 .reaction-block-title {
-  font-size: 11px;
+  font-size: var(--f1);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--text-dim);
-  margin-bottom: 4px;
+  margin-bottom: var(--s1);
 }
 
 .reaction-block + .reaction-block {
-  margin-top: 10px;
+  margin-top: var(--s3);
 }
 
 .reaction-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: var(--s1);
 }
 
 .reaction-choice {
   border: 1px solid transparent;
   background: transparent;
-  border-radius: 8px;
-  padding: 3px 5px;
-  font-size: 18px;
+  border-radius: var(--r1);
+  padding: var(--s1) var(--s1);
+  font-size: var(--f5);
   line-height: 1.2;
   cursor: pointer;
 }
@@ -2866,8 +2913,8 @@ dialog.reaction-dialog {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  font-size: 12px;
+  gap: var(--s3);
+  font-size: var(--f1);
   padding: 2px 0;
 }
 
@@ -2876,20 +2923,20 @@ dialog.reaction-dialog {
 }
 
 .reaction-note {
-  margin-top: 6px;
-  font-size: 11px;
+  margin-top: var(--s2);
+  font-size: var(--f1);
   color: var(--failed);
 }
 
 .reaction-remove {
-  margin-top: 8px;
+  margin-top: var(--s2);
   width: 100%;
   border: 1px solid var(--border);
   background: var(--bg-raised);
   color: var(--text);
-  border-radius: 8px;
-  padding: 5px 8px;
-  font-size: 12px;
+  border-radius: var(--r1);
+  padding: var(--s1) var(--s2);
+  font-size: var(--f1);
   cursor: pointer;
 }
 
@@ -2900,7 +2947,7 @@ dialog.reaction-dialog {
 
 .reaction-loading {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 /* --- the prompt rack (§20.6, FR-185…FR-187) ------------------------------ */
@@ -2910,8 +2957,8 @@ dialog.reaction-dialog {
 .rack {
   display: grid;
   grid-template-columns: minmax(200px, 280px) 1fr;
-  gap: 16px;
-  padding: 16px;
+  gap: var(--s4);
+  padding: var(--s4);
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -2920,26 +2967,26 @@ dialog.reaction-dialog {
 .rack-prompts {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
   min-height: 0;
   overflow-y: auto;
 }
 .rack-shelves {
   border-right: 1px solid var(--border);
-  padding-right: 14px;
+  padding-right: var(--s4);
 }
 .rack-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s2);
 }
 .rack-new-shelf,
 .rack-filter,
 .rack-rename {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s2);
 }
 .rack-new-shelf input,
 .rack-filter input,
@@ -2948,16 +2995,16 @@ dialog.reaction-dialog {
 .prompt-field select,
 .prompt-field textarea {
   flex: 1;
-  padding: 6px 10px;
+  padding: var(--s2) var(--s3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--bg);
   color: var(--text);
   font: inherit;
 }
 .prompt-field textarea {
   resize: vertical;
-  font-size: 13.5px;
+  font-size: var(--f3);
   line-height: 1.45;
 }
 .rack-list {
@@ -2971,9 +3018,9 @@ dialog.reaction-dialog {
 .rack-list li {
   display: flex;
   align-items: center;
-  gap: 4px;
-  border-radius: 10px;
-  padding: 2px 4px;
+  gap: var(--s1);
+  border-radius: var(--r2);
+  padding: 2px var(--s1);
 }
 .rack-list li:hover {
   background: var(--bg-hover);
@@ -2986,14 +3033,14 @@ dialog.reaction-dialog {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--s2);
   min-width: 0;
   border: none;
   background: none;
   color: var(--text);
   font: inherit;
   text-align: left;
-  padding: 6px 6px;
+  padding: var(--s2) var(--s2);
   cursor: pointer;
 }
 .rack-row-name {
@@ -3009,21 +3056,21 @@ dialog.reaction-dialog {
 }
 .rack-count {
   color: var(--text-dim);
-  font-size: 12px;
+  font-size: var(--f1);
 }
 .rack-empty {
   color: var(--text-dim);
-  font-size: 13px;
+  font-size: var(--f2);
   margin: 0;
 }
 .ghost-button {
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
-  padding: 4px 8px;
+  font-size: var(--f2);
+  padding: var(--s1) var(--s2);
   cursor: pointer;
 }
 .ghost-button:hover:not(:disabled) {
@@ -3042,9 +3089,9 @@ dialog.reaction-dialog {
   background: rgb(224 108 108 / 12%);
 }
 .primary-button {
-  padding: 6px 16px;
+  padding: var(--s2) var(--s4);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--accent);
   color: #fff;
   font: inherit;
@@ -3057,15 +3104,15 @@ dialog.reaction-dialog {
 .rack-editor {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--s3);
   border-top: 1px solid var(--border);
-  padding-top: 12px;
+  padding-top: var(--s3);
 }
 .prompt-field {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12.5px;
+  gap: var(--s1);
+  font-size: var(--f2);
   color: var(--text-dim);
 }
 
@@ -3074,7 +3121,7 @@ dialog.prompt-dialog {
   width: min(460px, 92vw);
   padding: 0;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r2);
   background: var(--bg-raised);
   color: var(--text);
   box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
@@ -3085,8 +3132,8 @@ dialog.prompt-dialog::backdrop {
 .prompt-dialog-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 16px 18px;
+  gap: var(--s3);
+  padding: var(--s4) var(--s4);
 }
 .prompt-dialog-head {
   display: flex;
@@ -3095,14 +3142,14 @@ dialog.prompt-dialog::backdrop {
 }
 .prompt-dialog-note {
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--f2);
   color: var(--text-dim);
 }
 .prompt-dialog-foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: var(--s3);
 }
 
 /* A leaf submenu can be long (a shelf holds up to 500) — it scrolls on its own,
@@ -3121,7 +3168,7 @@ dialog.prompt-dialog::backdrop {
     border-right: none;
     border-bottom: 1px solid var(--border);
     padding-right: 0;
-    padding-bottom: 10px;
+    padding-bottom: var(--s3);
     max-height: 40vh;
   }
 }
@@ -3151,7 +3198,7 @@ dialog.alarm-dialog {
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: 16px;
+  padding: var(--s4);
   border: none;
   color: var(--text);
   background: color-mix(in srgb, var(--alarm-wash) 45%, transparent);
@@ -3169,33 +3216,33 @@ dialog.alarm-dialog::backdrop {
   width: min(580px, 100%);
   max-height: 90vh;
   overflow: auto;
-  padding: 18px 20px;
+  padding: var(--s4) var(--s5);
   border: 3px solid var(--alarm-color);
-  border-radius: 14px;
+  border-radius: var(--r3);
   background: var(--bg-raised);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--s3);
   animation: alarm-flash 400ms ease-out, alarm-glow var(--alarm-pulse, 1500ms) ease-in-out 400ms
     infinite;
 }
 .alarm-head {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s3);
 }
 .alarm-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--f5);
   color: var(--alarm-color);
   animation: alarm-title var(--alarm-pulse, 1500ms) ease-in-out infinite;
 }
 .alarm-level {
-  padding: 2px 10px;
-  border-radius: 999px;
+  padding: 2px var(--s3);
+  border-radius: var(--r-full);
   background: var(--alarm-color);
   color: #fff;
-  font-size: 0.85rem;
+  font-size: var(--f1);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -3205,11 +3252,11 @@ dialog.alarm-dialog::backdrop {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--bg);
   color: var(--text);
   cursor: pointer;
-  padding: 5px 8px;
+  padding: var(--s1) var(--s2);
 }
 .alarm-mute:hover {
   background: var(--bg-hover);
@@ -3219,7 +3266,7 @@ dialog.alarm-dialog::backdrop {
 }
 .alarm-meta {
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--f1);
 }
 .alarm-text {
   overflow-wrap: anywhere;
@@ -3227,7 +3274,7 @@ dialog.alarm-dialog::backdrop {
 .alarm-hint,
 .alarm-note {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: var(--f1);
 }
 .alarm-hint {
   color: var(--text-dim);
@@ -3238,11 +3285,11 @@ dialog.alarm-dialog::backdrop {
 .alarm-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--s2);
 }
 .alarm-actions button {
-  padding: 7px 14px;
-  border-radius: 8px;
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r1);
   cursor: pointer;
   font: inherit;
 }
@@ -3257,7 +3304,7 @@ dialog.alarm-dialog::backdrop {
 }
 .alarm-option kbd {
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--f1);
   opacity: 0.7;
 }
 .alarm-open {
@@ -3274,30 +3321,30 @@ dialog.alarm-dialog::backdrop {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: var(--s2);
   color: var(--text-dim);
-  font-size: 0.85rem;
+  font-size: var(--f1);
 }
 .alarm-other {
   border: 1px solid var(--border);
   border-left: 4px solid var(--alarm-color);
-  border-radius: 6px;
+  border-radius: var(--r1);
   background: var(--bg);
   color: var(--text);
   cursor: pointer;
-  padding: 2px 8px;
+  padding: 2px var(--s2);
 }
 
 /* The quiet part (§22.6.6): the banner under the chat header… */
 .alarm-banner {
-  margin: 8px 12px 0;
-  padding: 10px 14px;
+  margin: var(--s2) var(--s3) 0;
+  padding: var(--s3) var(--s4);
   border-left: 5px solid var(--alarm-color);
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--alarm-soft);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--s2);
 }
 .alarm-banner.loud {
   animation: alarm-glow var(--alarm-pulse, 1500ms) ease-in-out infinite;
@@ -3305,9 +3352,9 @@ dialog.alarm-dialog::backdrop {
 .alarm-banner-head {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  gap: var(--s3);
   color: var(--alarm-color);
-  font-size: 0.9rem;
+  font-size: var(--f2);
 }
 .alarm-banner-head time,
 .alarm-seen-by {
@@ -3392,13 +3439,13 @@ dialog.alarm-dialog::backdrop {
   gap: 2px;
   width: 100%;
   min-width: 0;
-  padding: 3px 10px;
+  padding: var(--s1) var(--s3);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--f2);
   text-align: left;
   cursor: pointer;
 }
@@ -3449,17 +3496,17 @@ dialog.alarm-dialog::backdrop {
   z-index: 7;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--s2);
   width: max(100%, 320px);
   max-width: min(480px, calc(100vw - 32px));
   max-height: 60vh;
   margin: 0;
-  padding: 8px;
+  padding: var(--s2);
   overflow-y: auto;
   color: var(--text);
   background: var(--bg-raised);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--r2);
   box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
 }
 
@@ -3468,13 +3515,13 @@ dialog.alarm-dialog::backdrop {
 .topic-row.editing input {
   width: 100%;
   min-width: 0;
-  padding: 5px 8px;
+  padding: var(--s1) var(--s2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r1);
   background: var(--bg);
   color: var(--text);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--f2);
 }
 
 .topic-tree {
@@ -3490,7 +3537,7 @@ dialog.alarm-dialog::backdrop {
   display: flex;
   align-items: center;
   gap: 2px;
-  border-radius: 8px;
+  border-radius: var(--r1);
 }
 
 .topic-row:hover,
@@ -3511,14 +3558,14 @@ dialog.alarm-dialog::backdrop {
   display: flex;
   flex: 1 1 auto;
   align-items: center;
-  gap: 6px;
+  gap: var(--s2);
   min-width: 0;
-  padding: 5px 6px;
+  padding: var(--s1) var(--s2);
   border: 0;
   background: none;
   color: inherit;
   font: inherit;
-  font-size: 13px;
+  font-size: var(--f2);
   text-align: left;
   cursor: pointer;
 }
@@ -3533,7 +3580,7 @@ dialog.alarm-dialog::backdrop {
 
 .topic-count {
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--f1);
   font-variant-numeric: tabular-nums;
 }
 
@@ -3543,10 +3590,10 @@ dialog.alarm-dialog::backdrop {
 
 .topic-row.confirming {
   flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: var(--s2);
+  padding: var(--s2) var(--s2);
   background: color-mix(in srgb, var(--failed) 12%, transparent);
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 .topic-question {
@@ -3555,13 +3602,13 @@ dialog.alarm-dialog::backdrop {
 
 .topic-confirm-actions {
   display: flex;
-  gap: 6px;
+  gap: var(--s2);
 }
 
 .topic-confirm-actions button {
-  padding: 3px 10px;
+  padding: var(--s1) var(--s3);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--r1);
   background: var(--bg);
   color: var(--text);
   font: inherit;
@@ -3576,8 +3623,8 @@ dialog.alarm-dialog::backdrop {
 .topic-new {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-top: 6px;
+  gap: var(--s2);
+  padding-top: var(--s2);
   border-top: 1px solid var(--border);
   color: var(--text-dim);
 }
@@ -3585,33 +3632,17 @@ dialog.alarm-dialog::backdrop {
 .topic-error {
   margin: 0;
   color: var(--failed);
-  font-size: 12px;
+  font-size: var(--f1);
 }
 
 /* the one-line notice under the header — e.g. the open topic was deleted */
 .topic-notice {
   display: block;
-  padding: 6px 18px;
+  padding: var(--s2) var(--s4);
   border-bottom: 1px solid var(--border);
   background: var(--bg-raised);
   color: var(--text-dim);
-  font-size: 12px;
-}
-
-/* a narrow screen: the same field, and the tree becomes a full-width sheet */
-@media (max-width: 720px) {
-  .topic-field {
-    min-width: 72px;
-  }
-
-  .topic-popover {
-    position: fixed;
-    top: 56px;
-    right: 8px;
-    left: 8px;
-    width: auto;
-    max-width: none;
-  }
+  font-size: var(--f1);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -3700,7 +3731,7 @@ dialog.alarm-dialog::backdrop {
   border: none;
   background: transparent;
   color: var(--text);
-  padding: 8px 4px;
+  padding: var(--s2) var(--s1);
   font: inherit;
   text-align: left;
   overflow-wrap: anywhere;
@@ -3737,12 +3768,12 @@ button.voice-text {
 .voice-action {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s2);
   flex-shrink: 0;
   height: 34px;
-  padding: 0 14px;
+  padding: 0 var(--s4);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   background: var(--bg-raised);
   color: var(--text);
   font: inherit;
@@ -3796,11 +3827,633 @@ button.voice-text {
 }
 
 .speech-note {
-  font-size: 11px;
+  font-size: var(--f1);
   color: var(--text-dim);
 }
 
 .settings-word {
   width: 11em;
   cursor: text;
+}
+
+/* --- a finger instead of a pointer (§25.7, FR-237) ------------------------ */
+
+/* By the width OR by the pointer: a tablet has room for the desk layout and a hand
+   that still cannot hover or hit 32px. Mirrors TOUCH in media.ts. */
+@media (max-width: 720px), (pointer: coarse) {
+  :root {
+    --ctl: 44px;
+  }
+
+  /* below 16px iOS zooms the page into the field one taps */
+  input,
+  textarea,
+  select,
+  .topic-search,
+  .topic-new input,
+  .topic-row.editing input,
+  .topbar-search input,
+  .agent-filter-search input,
+  .settings-select {
+    font-size: var(--f4);
+  }
+
+  .topic-search,
+  .topic-new input,
+  .topic-row.editing input,
+  .settings-select,
+  .login-card input,
+  .login-card button,
+  .rack input,
+  .rack button {
+    min-height: var(--ctl);
+  }
+
+  .agent-filter-mode {
+    padding: 0 var(--s4);
+    font-size: var(--f3);
+  }
+
+  .account-button .peer-avatar,
+  .search-clear,
+  .plus-button,
+  .composer .icon-button,
+  .composer .send-button,
+  .voice-meter {
+    width: var(--ctl);
+    height: var(--ctl);
+  }
+
+  .search-clear {
+    right: 0;
+  }
+
+  .composer-shell textarea {
+    min-height: var(--ctl);
+    padding: var(--s3) var(--s1);
+    line-height: 20px;
+  }
+
+  .voice-action {
+    height: var(--ctl);
+  }
+
+  .peer-row,
+  .filter-option,
+  .menu-item,
+  .topic-pick,
+  .agent-check,
+  .settings-row {
+    min-height: 48px;
+  }
+
+  .group-chevron {
+    width: 32px;
+    height: 48px;
+    margin: calc(-1 * var(--s2)) 0;
+  }
+
+  .filter-option,
+  .menu-item,
+  .topic-pick {
+    font-size: var(--f4);
+  }
+
+  .topic-trigger {
+    min-height: var(--ctl);
+  }
+
+  .switch {
+    width: 50px;
+    height: 30px;
+  }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--s2));
+  }
+
+  /* Safari draws its own small select unless told not to */
+  .settings-select {
+    appearance: none;
+    padding: 0 32px 0 var(--s4);
+    border-radius: var(--r-full);
+    background: var(--bg) linear-gradient(45deg, transparent 50%, var(--text-dim) 50%) no-repeat
+      right 16px center / 7px 7px;
+  }
+
+  .switch-knob {
+    width: 24px;
+    height: 24px;
+  }
+
+  .switch[aria-checked="true"] .switch-knob {
+    left: 22px;
+  }
+
+  /* the hover row of a bubble is replaced by the tap row */
+  .bubble .msg-actions,
+  .bubble .reaction-add:not(.shown) {
+    display: none;
+  }
+
+  .bubble {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .reaction-badge,
+  .reaction-add.shown {
+    min-width: 36px;
+    min-height: 32px;
+    justify-content: center;
+  }
+
+  .reaction-choice {
+    min-width: var(--ctl);
+    min-height: var(--ctl);
+    font-size: 24px;
+  }
+
+  .transport-row .msg-action {
+    min-width: 36px;
+    min-height: 32px;
+  }
+}
+
+.touch-actions {
+  display: flex;
+  gap: var(--s1);
+  margin: var(--s2) calc(-1 * var(--s1)) 0;
+}
+
+.touch-actions button {
+  flex: 1 1 auto;
+  min-height: var(--ctl);
+  padding: 0 var(--s2);
+  border: none;
+  border-radius: var(--r2);
+  background: color-mix(in srgb, var(--bg-raised) 72%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--f3);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.touch-actions button:active {
+  background: var(--bg-raised);
+}
+
+/* --- sheets (§25.6, FR-236) ---------------------------------------------- */
+
+.sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 12;
+}
+
+.sheet-layer .menu-backdrop {
+  background: rgb(0 0 0 / 32%);
+}
+
+.sheet {
+  position: absolute;
+  inset: auto 0 var(--kb, 0) 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  width: auto;
+  max-width: 480px;
+  max-height: 80%;
+  margin: 0 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s4) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom));
+  border: none;
+  border-radius: var(--r3) var(--r3) 0 0;
+  background: var(--bg-raised);
+  color: var(--text);
+  box-shadow: 0 -8px 28px rgb(0 0 0 / 20%);
+}
+
+.sheet-title {
+  margin: 0 0 var(--s3);
+  font-size: var(--f5);
+}
+
+.agent-card-name {
+  margin: calc(-1 * var(--s2)) 0 var(--s3);
+  color: var(--text-dim);
+}
+
+.agent-card-scale,
+.agent-card-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin: 0;
+}
+
+.agent-card-scale {
+  padding: var(--s1) 0 var(--s3);
+  color: var(--text-dim);
+  font-size: var(--f1);
+}
+
+.agent-card-row {
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--border);
+  font-size: var(--f4);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.agent-card-row span {
+  color: var(--text-dim);
+  text-align: left;
+}
+
+.sheet .token-hist {
+  flex: none;
+}
+
+/* --- the phone layout (§25.6, FR-236) ------------------------------------ */
+
+/* One screen, one thing. The width alone decides (operator, T389) — a narrow window on
+   a desk gets it too. Mirrors PHONE in media.ts. */
+@media (max-width: 720px) {
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  /* what the keyboard leaves visible (viewport.ts); without one — the whole screen */
+  .app {
+    position: fixed;
+    inset: var(--vvt, 0) 0 auto;
+    height: var(--vvh, 100dvh);
+  }
+
+  .phone-only,
+  .back-button {
+    display: flex;
+  }
+
+  .topbar-tools,
+  .topbar > .topbar-search,
+  .app:has(.panel.detail) > .topbar,
+  .panel.detail > .peer-list,
+  .panel:not(.detail) > .chat-pane {
+    display: none;
+  }
+
+  /* the list */
+  .topbar {
+    padding: calc(var(--s2) + env(safe-area-inset-top)) var(--s4) var(--s2);
+  }
+
+  .brand-name {
+    font-size: var(--f5);
+  }
+
+  .peer-list {
+    flex: 1;
+    width: 100%;
+    border-right: none;
+  }
+
+  .peer-scroll {
+    overscroll-behavior: contain;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .agent-filter {
+    padding: var(--s3) var(--s4);
+  }
+
+  .peer-row {
+    min-height: 60px;
+    padding-right: var(--s4);
+    font-size: var(--f4);
+  }
+
+  .peer-row.group-row,
+  .peer-row.server-row {
+    min-height: 48px;
+  }
+
+  .peer-preview {
+    font-size: var(--f2);
+  }
+
+  /* a screen's header: ‹, who, what is going on, the menu */
+  .chat-header {
+    flex-wrap: wrap;
+    gap: 0 var(--s2);
+    min-height: 56px;
+    padding: calc(var(--s1) + env(safe-area-inset-top)) var(--s2) var(--s1) var(--s1);
+  }
+
+  .chat-header > strong {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--f5);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .back-button {
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--ctl);
+    height: var(--ctl);
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--accent);
+    cursor: pointer;
+  }
+
+  .chat-header:has(> .chat-title) {
+    display: grid;
+    grid-template-columns: var(--ctl) minmax(0, 1fr) auto var(--ctl);
+    grid-template-rows: 24px 28px;
+  }
+
+  .chat-header > .back-button {
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .chat-title,
+  .chat-sub {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    grid-column: 2;
+  }
+
+  .chat-sub {
+    grid-row: 2;
+    gap: var(--s1);
+    font-size: var(--f2);
+  }
+
+  .chat-sub .chat-status {
+    font-size: var(--f2);
+  }
+
+  .chat-title strong {
+    display: block;
+    overflow: hidden;
+    font-size: var(--f4);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  /* the finger gets the whole height of the line above and the line itself */
+  .chat-name {
+    flex: 1;
+    min-width: 0;
+    margin: calc(-1 * var(--s2)) 0 0;
+    padding: var(--s2) 0 0;
+    border: none;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .token-meter {
+    grid-area: 1 / 3 / 3 / 4;
+    flex: none;
+  }
+
+  button.token-orb-wrap {
+    min-width: var(--ctl);
+    min-height: var(--ctl);
+    padding: 0 var(--s1);
+    border: none;
+    background: none;
+    cursor: pointer;
+  }
+
+  .token-orb-label {
+    font-size: var(--f3);
+  }
+
+  .chat-header > .chat-actions {
+    grid-area: 1 / 4 / 3 / 5;
+  }
+
+  .phone-search {
+    flex: 1 0 100%;
+    grid-column: 1 / -1;
+    margin: var(--s1) var(--s1) var(--s1) var(--s2);
+  }
+
+  .topic-field {
+    flex: 1;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .topic-trigger {
+    min-height: 36px;
+    margin: -4px 0;
+    padding: 0 var(--s1);
+  }
+
+  .topic-trigger::after {
+    content: "▾";
+    color: var(--text-dim);
+  }
+
+  .chat-sub:has(.topic-field) .chat-status::after {
+    content: " ·";
+  }
+
+  /* the dot already says "busy"; the line has room for one span, and this one matters */
+  .chat-sub:has(.stalled-chip) .chat-status {
+    display: none;
+  }
+
+  .chat-status.broadcast-target {
+    flex: 1 1 0;
+  }
+
+  .broadcast-header > strong {
+    flex: 0 1 auto;
+  }
+
+  .chat-header:has(.transport-filters) > .chat-status {
+    display: none;
+  }
+
+  .transport-filters {
+    gap: var(--s1);
+  }
+
+  /* menus rise from the bottom edge, whatever button they belong to */
+  .menu-backdrop {
+    background: rgb(0 0 0 / 32%);
+  }
+
+  .filter-menu,
+  .account-menu,
+  .composer-menu:not(.submenu),
+  .topic-popover {
+    position: fixed;
+    inset: auto 0 var(--kb, 0) 0;
+    z-index: 7;
+    width: auto;
+    max-width: none;
+    max-height: min(75dvh, calc(var(--vvh, 100dvh) - 56px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--s3) var(--s2) calc(var(--s3) + env(safe-area-inset-bottom));
+    border: none;
+    border-radius: var(--r3) var(--r3) 0 0;
+    box-shadow: 0 -8px 28px rgb(0 0 0 / 20%);
+  }
+
+  .filter-option,
+  .menu-item,
+  .topic-pick {
+    min-height: 52px;
+  }
+
+  /* …a menu INSIDE a sheet stays at its row */
+  .topic-row .filter-menu {
+    position: absolute;
+    inset: 100% 0 auto auto;
+    max-height: none;
+    padding: var(--s1);
+    border: 1px solid var(--border);
+    border-radius: var(--r2);
+    box-shadow: 0 8px 28px rgb(0 0 0 / 28%);
+  }
+
+  .topic-row:has(.filter-menu) {
+    margin-bottom: 168px;
+  }
+
+  /* the composer's glass would hold a fixed sheet inside the card — it lets go of it
+     while its menu is up, and stands above the header, which the shade covers */
+  .composer:has(.composer-menu) {
+    z-index: 9;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .composer-menu .submenu-anchor {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .composer-menu.submenu,
+  .composer-menu.submenu.leaf {
+    position: static;
+    max-height: none;
+    padding: 0 0 0 var(--s5);
+    border: none;
+    box-shadow: none;
+  }
+
+  .submenu-arrow {
+    transform: rotate(90deg);
+  }
+
+  /* the chat: the composer stands UNDER the feed, not over it — on a small screen a
+     grown draft would cover the very message it answers */
+  .chat-pane:has(> .composer) {
+    display: flex;
+  }
+
+  .feed,
+  .chat-pane:has(> .composer) .feed {
+    min-height: 0;
+    padding: var(--s3);
+    overscroll-behavior: contain;
+  }
+
+  .chat-pane:has(> .composer.expanded) .feed {
+    display: none;
+  }
+
+  .bubble {
+    max-width: 88%;
+    font-size: var(--f4);
+  }
+
+  .markdown :is(h1, h2) {
+    font-size: var(--f5);
+  }
+
+  .composer {
+    flex: none;
+    align-self: center;
+    width: calc(100% - var(--s4));
+    gap: var(--s2);
+    margin-bottom: calc(var(--s2) + env(safe-area-inset-bottom));
+    padding: 6px;
+  }
+
+  :root[data-keyboard] .composer {
+    margin-bottom: var(--s2);
+  }
+
+  .composer-shell {
+    gap: 0;
+  }
+
+  .composer-shell textarea {
+    min-width: 0;
+    max-height: 40dvh;
+    resize: none;
+  }
+
+  .composer.expanded {
+    flex: 1;
+    align-self: center;
+    min-height: 0;
+    margin: var(--s2) 0 calc(var(--s2) + env(safe-area-inset-bottom));
+  }
+
+  .broadcast-actions {
+    align-self: stretch;
+    margin-bottom: var(--s2);
+  }
+
+  /* settings and the rack */
+  .settings-body {
+    gap: var(--s3);
+    padding: var(--s3) var(--s3) calc(var(--s3) + env(safe-area-inset-bottom));
+  }
+
+  .settings-section {
+    flex-shrink: 0;
+    max-width: none;
+    padding: var(--s1) var(--s4) var(--s2);
+  }
+
+  .settings-label {
+    font-size: var(--f4);
+  }
+
+  .settings-hint,
+  .settings-note {
+    font-size: var(--f2);
+  }
+
+  /* dialogs take the screen — there is nothing beside them to keep in sight */
+  .popup-overlay {
+    padding: calc(var(--s2) + env(safe-area-inset-top)) var(--s2)
+      calc(var(--s2) + env(safe-area-inset-bottom) + var(--kb, 0px));
+  }
 }

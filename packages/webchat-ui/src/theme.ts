@@ -35,6 +35,14 @@ export function loadTheme(storage: ThemeStorage = localStorage): Theme {
   }
 }
 
+/** The phone's own bar above the page wears the header's color (§25.8). */
+function paintBrowser(theme: Theme): void {
+  if (typeof document === "undefined") return;
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", theme === "dark" ? "#1a1f26" : "#ffffff");
+}
+
 /** Sets <html data-theme> and persists the choice (best-effort). */
 export function applyTheme(
   theme: Theme,
@@ -42,6 +50,7 @@ export function applyTheme(
   storage: ThemeStorage = localStorage,
 ): void {
   root.dataset.theme = theme;
+  paintBrowser(theme);
   try {
     storage.setItem(STORAGE_KEY, theme);
   } catch {

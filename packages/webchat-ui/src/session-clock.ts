@@ -1,5 +1,5 @@
-// The chat header's session clock (§5.5, FR-197) — the maths behind
-// "up 3d · quiet 2h". Pure: no fetch, no clock reading, no i18n; the component
+// The session clock (§5.5, FR-197) — the maths behind "session up for 3d · last sign
+// of life 2h ago". Pure: no fetch, no clock reading, no i18n; the component
 // supplies `elapsedMs` (how long ago the sample arrived) and translates the two
 // labels. The server sends DURATIONS, so nothing here compares a browser clock
 // against a server one.
@@ -67,4 +67,13 @@ export function clockLabel(clock: PeerClock, elapsedMs = 0): ClockLabel {
     quietIsFloor,
     ...(clock.lastActivity !== undefined ? { lastActivity: clock.lastActivity } : {}),
   };
+}
+
+/** A busy agent quiet for this long is worth a look (§25.4, FR-234). */
+export const STALLED_MS = 10 * MINUTE;
+
+/** How long a BUSY agent has been silent — once that is long enough to print. */
+export function stalledFor(clock: PeerClock, elapsedMs: number): string | undefined {
+  const quiet = (clock.quietForMs ?? clock.observedForMs) + Math.max(0, elapsedMs);
+  return quiet < STALLED_MS ? undefined : clockLabel(clock, elapsedMs).quiet;
 }

@@ -5,6 +5,7 @@
 // (visibility.ts, persisted in localStorage).
 
 import { useState } from "react";
+import { BackButton } from "./PhoneBar";
 import {
   type NotificationPermissionState,
   notificationState,
@@ -72,6 +73,7 @@ export function SettingsView(props: {
   return (
     <>
       <header className="chat-header">
+        <BackButton />
         <strong>{t("Settings")}</strong>
       </header>
       <div className="settings-body">

@@ -17,6 +17,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { CameraDialog } from "./Camera";
 import { PromptRackItems, SavePromptDialog } from "./PromptRack";
+import { useDismiss } from "./Sheet";
 import { VoiceLine } from "./VoiceLine";
 import { VoiceWaves } from "./VoiceWaves";
 import { blobUrl, uploadBlob } from "./api";
@@ -32,6 +33,7 @@ import {
 import { loadDraft, saveDraft } from "./draft-store";
 import { useT } from "./i18n-context";
 import { IconCamera, IconCollapse, IconExpand, IconPaperclip, IconReply, IconVoice } from "./icons";
+import { FINGER, PHONE, useMedia } from "./media";
 import { Observable } from "./observable";
 import type { ComposerVoice } from "./use-voice";
 import type { VoiceView } from "./voice-mode";
@@ -104,6 +106,10 @@ export function Composer(props: {
   // The save dialog of the rack (§20.4). It lives HERE and not in the menu: the
   // menu closes on the very click that opens the dialog, and a dialog inside it
   // would close with it. `shelf: undefined` ⇒ save onto a new shelf.
+  useDismiss(menuOpen, () => {
+    setMenuOpen(false);
+    setCommandsOpen(false);
+  });
   const [saveTo, setSaveTo] = useState<{ shelf?: string } | undefined>(undefined);
   // Set by an insert (FR-186) — the caret goes to the end AFTER the text renders.
   const [caretToEnd, setCaretToEnd] = useState(0);
@@ -115,6 +121,9 @@ export function Composer(props: {
   const [commandOutput, setCommandOutput] = useState<{ slash: string; output: string } | undefined>(
     undefined,
   );
+  const phone = useMedia(PHONE);
+  const finger = useMedia(FINGER);
+  const shown = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const menuAnchorRef = useRef<HTMLSpanElement>(null);
@@ -131,7 +140,7 @@ export function Composer(props: {
   // growth never touches the inline style, so it stays auto. Full-screen mode
   // owns the height itself (T222) — nothing to adopt there.
   const adoptManualHeight = (): void => {
-    if (expanded) return;
+    if (expanded || phone) return;
     const inline = textareaRef.current?.style.height ?? "";
     const parsed = Number.parseInt(inline, 10);
     if (inline !== "" && Number.isFinite(parsed) && parsed > 0 && parsed !== height) {
@@ -139,10 +148,25 @@ export function Composer(props: {
     }
   };
 
+  // On a phone there is no corner to drag: the field grows with what is WRAPPED in it, up
+  // to the limit in styles.css, and its height is nobody's preference to remember.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the text is the trigger
+  useEffect(() => {
+    const area = textareaRef.current;
+    if (!phone || area === null) return;
+    area.style.height = "";
+    if (!expanded && area.scrollHeight > 0) area.style.height = `${area.scrollHeight}px`;
+    return () => {
+      area.style.height = "";
+    };
+  }, [phone, expanded, text]);
+
   // Growing or shrinking keeps the caret where the writing happens.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the refocus fires BECAUSE the mode flipped — `expanded` is the trigger, not a read
   useEffect(() => {
-    textareaRef.current?.focus();
+    // opening a chat on a phone is for reading — the keyboard comes when asked for
+    if (finger && !shown.current) shown.current = true;
+    else textareaRef.current?.focus();
   }, [expanded]);
 
   // A prompt taken from the shelf lands at the END, and so does the caret: the
@@ -286,9 +310,13 @@ export function Composer(props: {
   const ExpandIcon = expanded ? IconCollapse : IconExpand;
   // The hint never lies about the key (T223): full screen changes what Enter
   // does, so it changes what the field promises.
-  const placeholder = expanded
-    ? t("Message… (Enter for a new line, send with the button)")
-    : t("Message… (Enter to send, Shift+Enter for a new line)");
+  const placeholder = t(
+    phone
+      ? "Message…"
+      : expanded || finger
+        ? "Message… (Enter for a new line, send with the button)"
+        : "Message… (Enter to send, Shift+Enter for a new line)",
+  );
 
   return (
     <footer
@@ -405,6 +433,8 @@ export function Composer(props: {
         />
         {hasMenuItems && (
           <span className="plus-anchor" ref={menuAnchorRef}>
+            {/* biome-ignore lint/a11y/useKeyWithClickEvents: the shade behind the phone sheet (§25.6); Escape closes from the keyboard */}
+            {menuOpen && <span className="menu-backdrop phone-only" onClick={closeMenu} />}
             {menuOpen && (
               <span className="composer-menu" role="menu">
                 {/* full-screen composer for long messages (FR-70, T222) — always
@@ -537,7 +567,9 @@ export function Composer(props: {
           rows={Math.min(6, text.split("\n").length)}
           /* the persisted manual height (FR-69) wins over auto rows — except
              full-screen (T222), where the grid owns the whole canvas */
-          style={!expanded && height !== undefined ? { height: `${height}px` } : undefined}
+          style={
+            !expanded && !phone && height !== undefined ? { height: `${height}px` } : undefined
+          }
           placeholder={placeholder}
           value={text}
           onChange={(event) => setText(event.target.value)}
@@ -554,7 +586,8 @@ export function Composer(props: {
             // there Enter breaks the line like any editor and the send button is
             // the only way out — the placeholder above says exactly that. In the
             // resting pill Enter sends, Shift+Enter breaks the line.
-            if (expanded) return;
+            // An on-screen keyboard has no Shift+Enter (§25.7): Enter is a line there too.
+            if (expanded || finger) return;
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();
               void submit();

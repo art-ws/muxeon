@@ -9,6 +9,7 @@ import { ChatView } from "./Chat";
 import { CommandFanout } from "./CommandFanout";
 import { Composer, type Draft } from "./Composer";
 import { PeerList } from "./PeerList";
+import { BackButton } from "./PhoneBar";
 import { PromptsPage } from "./PromptsPage";
 import { SettingsView } from "./Settings";
 import { Toolbar } from "./Toolbar";
@@ -27,6 +28,8 @@ import {
 } from "./i18n";
 import { I18nContext, useT } from "./i18n-context";
 import { authMode, instanceName } from "./instance";
+import { PHONE, useMedia } from "./media";
+import { openHash, replaceHash, watchHistory } from "./nav";
 import { agentColor } from "./palette";
 import { chatSurface, hasConsole, peerLabel } from "./peer-surface";
 import { loadPref, savePref } from "./prefs";
@@ -66,6 +69,7 @@ import {
   peerKind,
 } from "./types";
 import { useVoice } from "./use-voice";
+import { watchViewport } from "./viewport";
 import { loadVisibility, saveVisibility, visiblePeers } from "./visibility";
 import { loadVoicePrefs, saveVoicePrefs, speechLang } from "./voice-prefs";
 
@@ -179,7 +183,7 @@ export function App(): React.JSX.Element {
   const [showPrompts, setShowPrompts] = useState(() => loadPref("prompts", false));
   useEffect(() => savePref("prompts", showPrompts), [showPrompts]);
   const openPromptsPage = (): void => {
-    location.hash = routeHash({ view: "prompts" });
+    openHash(routeHash({ view: "prompts" }));
   };
   /** Handed to the MENUS that offer the rack — withheld hides their entry. The
    *  toolbar is deliberately not one of them (T327): pinning its button IS the
@@ -206,6 +210,9 @@ export function App(): React.JSX.Element {
   // Global message filter (T97, FR-71): one topbar field filters EVERY list —
   // chats and the transport feed; the views count what it hides.
   const [query, setQuery] = useState("");
+  // The phone layout (§25.6) is the width's call alone.
+  const phone = useMedia(PHONE);
+  useEffect(watchViewport, []);
   // UI language (T114, FR-78): English is the source and the default; a
   // non-English choice lazily fetches its OPTIONAL dictionary — a missing or
   // broken file just leaves the interface in English.
@@ -242,15 +249,20 @@ export function App(): React.JSX.Element {
           {/* the designer's logo as-is (T88); the click collapses/expands the sidebar (FR-68).
               The configuration label (FR-90) sits next to it when set. */}
           <div className="topbar-brand">
-            <button
-              type="button"
-              className="brand-button"
-              title={collapsed ? t("Expand the sidebar") : t("Collapse the sidebar")}
-              aria-expanded={!collapsed}
-              onClick={() => setCollapsed(!collapsed)}
-            >
+            {/* on a phone the list IS the screen (§25.6) — there is no rail to fold it into */}
+            {phone ? (
               <img className="brand-logo" src="assets/logo.png" alt="TEAM AI" />
-            </button>
+            ) : (
+              <button
+                type="button"
+                className="brand-button"
+                title={collapsed ? t("Expand the sidebar") : t("Collapse the sidebar")}
+                aria-expanded={!collapsed}
+                onClick={() => setCollapsed(!collapsed)}
+              >
+                <img className="brand-logo" src="assets/logo.png" alt="TEAM AI" />
+              </button>
+            )}
             {brandName !== "" && (
               <span className="brand-name" title={brandName}>
                 {brandName}
@@ -270,7 +282,7 @@ export function App(): React.JSX.Element {
               onTopics={setTopicsOn}
               {...(role !== undefined ? { viewerRole: role } : {})}
               onSettings={() => {
-                location.hash = routeHash({ view: "settings" });
+                openHash(routeHash({ view: "settings" }));
               }}
               onPrompts={openPromptsPage}
               onLogout={logout}
@@ -304,7 +316,7 @@ export function App(): React.JSX.Element {
               title={operatorTitle}
               onLogout={logout}
               onSettings={() => {
-                location.hash = routeHash({ view: "settings" });
+                openHash(routeHash({ view: "settings" }));
               }}
               {...(promptsMenuEntry !== undefined ? { onPrompts: promptsMenuEntry } : {})}
             />
@@ -333,8 +345,10 @@ export function App(): React.JSX.Element {
             onShowTokens={setShowTokens}
             tools={tools}
             onTools={setTools}
-            collapsed={collapsed}
+            collapsed={collapsed && !phone}
+            phone={phone}
             query={query}
+            onQuery={setQuery}
             onIdentity={(name, title, myRole) => {
               setOperator(name);
               setOperatorTitle(title);
@@ -457,6 +471,8 @@ function Panel(props: {
   collapsed: boolean;
   /** Global message filter (FR-71) — applied by the chat and transport views. */
   query: string;
+  onQuery: (query: string) => void;
+  phone: boolean;
   /**
    * Reports the logged-in name — its configured label (FR-156) and its role
    * (FR-131) — upward (T234/T291): the topbar account button and the toolbar
@@ -503,6 +519,7 @@ function Panel(props: {
   // Routing (FR-60): the hash is the source of truth for the open view — deep
   // links and back/forward come for free; navigation just writes the hash.
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
+  useEffect(watchHistory, []);
   useEffect(() => {
     const onHashChange = (): void => setRoute(parseRoute(location.hash));
     window.addEventListener("hashchange", onHashChange);
@@ -716,7 +733,7 @@ function Panel(props: {
     if (resolved.stale) {
       setTopicNotice(t("This topic no longer exists — the default topic is open"));
     }
-    location.replace(
+    replaceHash(
       routeHash({
         view: "chat",
         peer: routeChat,
@@ -765,7 +782,7 @@ function Panel(props: {
   }, [route, props.topics, peersLoaded, topicsActive, topicId, owner]);
 
   const navigate = useCallback((target: Route): void => {
-    location.hash = routeHash(target);
+    openHash(routeHash(target));
   }, []);
 
   const loadOlder = useCallback((peer: string, topic?: string): void => {
@@ -838,6 +855,25 @@ function Panel(props: {
   );
 
   const openChat = route.view === "chat" ? route.peer : undefined;
+  // The message filter on a phone (§25.6): the topbar is not over the chat there, so the
+  // field lives in the screen's own header — and goes away, filter and all, with it.
+  const [searching, setSearching] = useState(false);
+  const { phone, onQuery } = props;
+  const openSearch = useCallback(
+    (open: boolean): void => {
+      setSearching(open);
+      if (!open) onQuery("");
+    },
+    [onQuery],
+  );
+  const screen = `${route.view} ${openChat ?? ""}`;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the screen changing IS the trigger
+  useEffect(() => {
+    if (phone) openSearch(false);
+  }, [screen, phone, openSearch]);
+  const search = phone
+    ? { search: { query: props.query, onQuery, open: searching, onOpen: openSearch } }
+    : {};
   const openPeer =
     openChat !== undefined ? state.peers.find((info) => info.name === openChat) : undefined;
   // Groups & tags (§15) are input-only broadcast targets: no live status, so no
@@ -932,7 +968,7 @@ function Panel(props: {
               }
               onOpenChat={(agent) => navigate({ view: "chat", peer: agent })}
             />
-            <div className="panel">
+            <div className={`panel${route.view === "home" ? "" : " detail"}`}>
               <PeerList
                 peers={visiblePeers(state.peers, visibility)}
                 selected={openChat}
@@ -950,6 +986,7 @@ function Panel(props: {
               {route.view === "transport" ? (
                 <main className="chat-pane">
                   <TransportView
+                    {...search}
                     live={transportLive}
                     liveReactions={transportReactions}
                     follow={props.follow}
@@ -959,7 +996,7 @@ function Panel(props: {
                     // FR-85: the selection PROJECTS into the URL and round-trips back via
                     // the route; replace() — filter toggles must not pile up in history
                     onFilters={(from, to) =>
-                      location.replace(
+                      replaceHash(
                         routeHash({
                           view: "transport",
                           ...(from.length > 0 ? { from } : {}),
@@ -971,6 +1008,10 @@ function Panel(props: {
                 </main>
               ) : route.view === "prompts" ? (
                 <main className="chat-pane">
+                  <header className="chat-header phone-only">
+                    <BackButton />
+                    <strong>{t("Prompts")}</strong>
+                  </header>
                   <PromptsPage />
                 </main>
               ) : route.view === "settings" ? (
@@ -1034,6 +1075,7 @@ function Panel(props: {
                   }
                 >
                   <ChatView
+                    {...search}
                     peer={openPeer}
                     thread={threadOf(
                       state,
@@ -1109,7 +1151,7 @@ function Panel(props: {
                     {...(props.prompts
                       ? {
                           onManagePrompts: () => {
-                            location.hash = routeHash({ view: "prompts" });
+                            openHash(routeHash({ view: "prompts" }));
                           },
                         }
                       : {})}

@@ -1,36 +1,38 @@
-// The chat-header session clock (§5.5, FR-197): "up 3d · quiet 2h" beside the
-// status and the token meter. The status says WHAT the agent is; these two spans
-// say FOR HOW LONG — an agent idle since yesterday and one that answered a minute
-// ago look identical without them, and a `busy` peer whose quiet span keeps
-// growing is a turn that has stopped moving.
+// The session clock (§5.5, FR-197). Since §25.4 (FR-234) it is not printed in the chat
+// header: "session up for 3d · last sign of life 2h ago" is the tooltip of the dot, the
+// name and the status, and two rows of the agent card on a phone. One case stays in
+// sight — a `busy` agent that has shown no sign of life for a while is a turn that has
+// probably stopped moving, and nobody hovers over a header to find that out.
 //
-// Polls GET /api/agents/:name/clock on the meter's cadence and renders nothing
-// when the peer has no session (a person) or the port is unwired. The maths lives
-// in session-clock.ts; this file is fetch + markup.
+// Polls GET /api/agents/:name/clock on the meter's cadence; no answer (a person, an
+// unwired port) means no clock. The maths lives in session-clock.ts.
 
 import { useEffect, useState } from "react";
 import { fetchPeerClock } from "./api";
-import { useT } from "./i18n-context";
-import { clockLabel, clockTitle } from "./session-clock";
-import type { PeerClock } from "./types";
+import { type ClockLabel, clockLabel, stalledFor } from "./session-clock";
+import type { PeerClock, PeerInfo } from "./types";
 
 /** Same cadence as the token meter: the spans move by the minute, 15s is ample. */
 const REFRESH_MS = 15_000;
 
-export function SessionClock({ peer }: { peer: string }): React.JSX.Element | null {
-  const t = useT();
-  const [clock, setClock] = useState<PeerClock | undefined>(undefined);
-  const [fetchedAt, setFetchedAt] = useState(0);
+export interface PeerClockView extends ClockLabel {
+  /** Set when a busy agent has been quiet too long (§25.4) — the span to print. */
+  readonly stalled?: string;
+}
+
+/** The peer's clock, aged to now; `undefined` peer ⇒ nothing to ask about. */
+export function usePeerClock(peer: PeerInfo | undefined): PeerClockView | undefined {
+  const name = peer?.name;
+  const [sample, setSample] = useState<{ clock: PeerClock; at: number } | undefined>(undefined);
 
   useEffect(() => {
+    setSample(undefined); // drop the previous peer's spans so they can't flash
+    if (name === undefined) return;
     let alive = true;
-    setClock(undefined); // drop the previous peer's spans so they can't flash
     const load = (): void => {
-      void fetchPeerClock(peer)
-        .then((next) => {
-          if (!alive) return;
-          setClock(next);
-          setFetchedAt(Date.now());
+      void fetchPeerClock(name)
+        .then((clock) => {
+          if (alive) setSample(clock === undefined ? undefined : { clock, at: Date.now() });
         })
         .catch(() => undefined);
     };
@@ -40,41 +42,15 @@ export function SessionClock({ peer }: { peer: string }): React.JSX.Element | nu
       alive = false;
       window.clearInterval(timer);
     };
-  }, [peer]);
+  }, [name]);
 
-  if (clock === undefined) return null;
+  if (sample === undefined) return undefined;
   // A throttled background tab can hold a sample far longer than the cadence —
   // age it forward rather than render a span that is quietly behind the wall clock.
-  const label = clockLabel(clock, fetchedAt === 0 ? 0 : Date.now() - fetchedAt);
-  return (
-    <ClockChip
-      {...(label.up !== undefined ? { up: `${t("up")} ${label.up}` } : {})}
-      quiet={`${t("quiet")} ${label.quiet}`}
-      title={clockTitle(label, t)}
-    />
-  );
-}
-
-/**
- * The markup, separated from the fetching so it can be rendered in a test without
- * a network or an effect: a down agent must show the quiet span ALONE, with no
- * dangling separator, and that is a JSX branch — exactly the kind that reached a
- * live stand unnoticed once already (chat-header.test.tsx).
- */
-export function ClockChip(props: {
-  readonly up?: string;
-  readonly quiet: string;
-  readonly title: string;
-}): React.JSX.Element {
-  return (
-    <span className="session-clock" title={props.title}>
-      {props.up !== undefined && (
-        <>
-          {props.up}
-          <span className="session-clock-sep"> · </span>
-        </>
-      )}
-      {props.quiet}
-    </span>
-  );
+  const elapsed = Date.now() - sample.at;
+  const stalled = peer?.status === "busy" ? stalledFor(sample.clock, elapsed) : undefined;
+  return {
+    ...clockLabel(sample.clock, elapsed),
+    ...(stalled !== undefined ? { stalled } : {}),
+  };
 }

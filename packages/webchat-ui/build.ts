@@ -68,6 +68,10 @@ await cp(
 // branding (T88): the designer's logo as-is + the favicon derived from its mark
 await cp(join(root, "assets", "logo.png"), join(dist, "assets", "logo.png"));
 await cp(join(root, "assets", "favicon.png"), join(dist, "assets", "favicon.png"));
+// the phone's home screen (§25.8, FR-238): the manifest and its icons
+for (const file of ["manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"]) {
+  await cp(join(root, "assets", file), join(dist, "assets", file));
+}
 // translations (T114, FR-78) — OPTIONAL: no dir, no files, English-only UI
 try {
   await cp(join(root, "assets", "i18n"), join(dist, "assets", "i18n"), { recursive: true });

@@ -3,7 +3,7 @@
 // between polls, and an UNWITNESSED quiet span is a floor, never a measurement.
 
 import { describe, expect, test } from "bun:test";
-import { clockLabel, clockTitle, fmtSpan } from "../src/session-clock";
+import { clockLabel, clockTitle, fmtSpan, stalledFor } from "../src/session-clock";
 
 const MIN = 60_000;
 const HOUR = 3_600_000;
@@ -105,5 +105,24 @@ describe("clockTitle (§5.5)", () => {
       spy,
     );
     expect(seen).toEqual(["session up for", "last sign of life", "ago", "turn"]);
+  });
+});
+
+describe("a busy agent gone quiet (§25.4, FR-234)", () => {
+  const minutes = (n: number): number => n * 60_000;
+
+  test("ordinary thinking is not worth a mark", () => {
+    expect(stalledFor({ quietForMs: minutes(9), observedForMs: minutes(90) }, 0)).toBeUndefined();
+  });
+
+  test("ten minutes of silence are — and the sample ages between polls", () => {
+    expect(stalledFor({ quietForMs: minutes(12), observedForMs: minutes(90) }, 0)).toBe("12m");
+    expect(stalledFor({ quietForMs: minutes(9.9), observedForMs: minutes(90) }, 15_000)).toBe(
+      "10m",
+    );
+  });
+
+  test("nothing witnessed since the coordinator started: at least that long", () => {
+    expect(stalledFor({ observedForMs: minutes(12) }, 0)).toBe("≥12m");
   });
 });

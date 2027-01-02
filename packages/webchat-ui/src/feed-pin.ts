@@ -44,6 +44,8 @@ export function usePinnedFeed(
     if (content === null || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(pin);
     observer.observe(content);
+    // the box itself shrinks when a keyboard opens (§25.7) — the newest message stays
+    if (feedRef.current !== null) observer.observe(feedRef.current);
     return () => observer.disconnect();
   }, [follow, enabled]);
 

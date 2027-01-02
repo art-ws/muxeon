@@ -17,6 +17,7 @@ import { useT } from "./i18n-context";
 import {
   type HistBar,
   type HistLayout,
+  SLOT_W,
   fmtTokens,
   healthColor,
   healthRatio,
@@ -29,11 +30,13 @@ import type { TokenSeries } from "./types";
 /** Refresh cadence: the series changes at most once per sample (~60s), so 15s is ample. */
 const REFRESH_MS = 15_000;
 /** Histogram box height (viewBox units == px vertically); bars fill it, baseline flush at the bottom. */
-const HIST_H = 22;
+const HIST_H = 28;
+/** …and on the agent card of a phone, where it has the whole width to itself. */
+const CARD_H = 64;
 /** Zone colours (outside the green→red bar palette): a full-height translucent wash
  *  marks the region — blue = hourly (older), purple = per-minute (recent). */
-const HOUR_BG = "hsla(210, 75%, 55%, 0.16)";
-const MIN_BG = "hsla(275, 65%, 60%, 0.16)";
+const HOUR_BG = "hsla(210, 75%, 55%, 0.1)";
+const MIN_BG = "hsla(275, 65%, 60%, 0.1)";
 
 /** Bucket-time label for a tooltip (local time; the axis band marks the resolution). */
 function fmtTime(t: number): string {
@@ -43,23 +46,29 @@ function fmtTime(t: number): string {
   return `${hh}:${mm}`;
 }
 
-function Bars({ bars, unit }: { bars: readonly HistBar[]; unit: string }): React.JSX.Element {
+/** A column is its 5px slot minus a gap — the rhythm is the grid's, not the data's. */
+const GAP = 2;
+
+/** A column with a round top, standing on the baseline (§25.3). */
+function barPath(bar: HistBar, height: number): string {
+  const w = bar.w - GAP;
+  const r = Math.min(w / 2, bar.h);
+  return `M${bar.x} ${height}V${bar.y + r}a${w / 2} ${r} 0 0 1 ${w} 0V${height}z`;
+}
+
+function Bars(props: {
+  bars: readonly HistBar[];
+  height: number;
+  unit: string;
+}): React.JSX.Element {
   return (
     <>
-      {bars
+      {props.bars
         .filter((b) => b.h > 0)
         .map((b) => (
-          <rect
-            key={b.x}
-            x={b.x}
-            y={b.y}
-            width={b.w}
-            height={b.h}
-            fill={b.color}
-            style={{ filter: `drop-shadow(0 0 1.5px ${b.color})` }}
-          >
-            <title>{`${fmtTime(b.t)} · ${fmtTokens(b.spend)} ${unit}`}</title>
-          </rect>
+          <path key={b.x} d={barPath(b, props.height)} fill={b.color}>
+            <title>{`${fmtTime(b.t)} · ${fmtTokens(b.spend)} ${props.unit}`}</title>
+          </path>
         ))}
     </>
   );
@@ -103,7 +112,17 @@ export function HistCanvas({
           <title>{perMinute}</title>
         </rect>
       )}
-      <Bars bars={layout.bars} unit={unit} />
+      {/* an empty slot leaves a faint mark on the baseline: a silent minute is a fact,
+          and without it the gaps between columns have no measure */}
+      <line
+        className="token-hist-base"
+        x1={0}
+        x2={layout.width}
+        y1={height - 0.5}
+        y2={height - 0.5}
+        strokeDasharray={`${SLOT_W - GAP} ${GAP}`}
+      />
+      <Bars bars={layout.bars} height={height} unit={unit} />
     </svg>
   );
 }
@@ -128,11 +147,9 @@ function useBoxWidth(): { ref: (node: HTMLDivElement | null) => void; width: num
   return { ref, width };
 }
 
-export function TokenMeter({ peer }: { peer: string }): React.JSX.Element | null {
-  const t = useT();
+/** The peer's series, refreshed while mounted; `undefined` ⇒ not tracked (or not yet). */
+function useTokenSeries(peer: string): TokenSeries | undefined {
   const [series, setSeries] = useState<TokenSeries | undefined>(undefined);
-  const box = useBoxWidth();
-
   useEffect(() => {
     let alive = true;
     setSeries(undefined); // drop the previous peer's data so it can't flash
@@ -150,40 +167,87 @@ export function TokenMeter({ peer }: { peer: string }): React.JSX.Element | null
       window.clearInterval(timer);
     };
   }, [peer]);
+  if (series === undefined) return undefined;
+  const columns = series.hours.length + series.minutes.length;
+  return columns === 0 && series.current === 0 ? undefined : series;
+}
 
+/** The measured box with the drawing in it — it hugs the RIGHT edge, "now" is there. */
+function Histogram(props: { series: TokenSeries; height: number }): React.JSX.Element {
+  const t = useT();
+  const box = useBoxWidth();
+  const { series, height } = props;
+  return (
+    <div className="token-hist" ref={box.ref} style={{ height }}>
+      {series.hours.length + series.minutes.length > 0 && (
+        <HistCanvas
+          layout={layoutHistogram(series, box.width, height, Date.now())}
+          height={height}
+          unit={t("tok")}
+          hourly={t("hourly")}
+          perMinute={t("per-minute")}
+        />
+      )}
+    </div>
+  );
+}
+
+export function TokenMeter(props: {
+  peer: string;
+  /** A phone has no room for the drawing: the percentage opens the agent card (§25.6). */
+  onOpen?: (() => void) | undefined;
+}): React.JSX.Element | null {
+  const t = useT();
+  const series = useTokenSeries(props.peer);
   if (series === undefined) return null;
-  const nCols = series.hours.length + series.minutes.length;
-  if (nCols === 0 && series.current === 0) return null;
-
-  const unit = t("tok");
   const color = healthColor(healthRatio(series.current, series.maxThreshold));
   // Percentage on the header, exact count in the tooltip (operator request).
-  const { label, title } = orbText(series.current, series.maxThreshold, unit);
-  const layout = layoutHistogram(series, box.width, HIST_H, Date.now());
-
+  const { label, title } = orbText(series.current, series.maxThreshold, t("tok"));
+  const orb = (
+    <>
+      <span className="token-orb" style={{ background: color }} aria-hidden="true" />
+      <span className="token-orb-label">{label}</span>
+    </>
+  );
   return (
     <div className="token-meter">
-      {/* the box is the measured surface; the histogram hugs its RIGHT edge, so "now"
-          always sits next to the orb and the older hours fall off to the left */}
-      <div className="token-hist" ref={box.ref}>
-        {nCols > 0 && (
-          <HistCanvas
-            layout={layout}
-            height={HIST_H}
-            unit={unit}
-            hourly={t("hourly")}
-            perMinute={t("per-minute")}
-          />
-        )}
-      </div>
-      <div className="token-orb-wrap" title={title}>
-        <span
-          className="token-orb"
-          style={{ background: color, boxShadow: `0 0 5px ${color}` }}
-          aria-hidden="true"
-        />
-        <span className="token-orb-label">{label}</span>
-      </div>
+      {props.onOpen === undefined ? (
+        <>
+          <Histogram series={series} height={HIST_H} />
+          <div className="token-orb-wrap" title={title}>
+            {orb}
+          </div>
+        </>
+      ) : (
+        <button
+          type="button"
+          className="token-orb-wrap"
+          aria-label={`${t("Context")}: ${title}`}
+          onClick={props.onOpen}
+        >
+          {orb}
+        </button>
+      )}
     </div>
+  );
+}
+
+/** The same series on the agent card: the drawing at full width, the count in words. */
+export function TokenCard({ peer }: { peer: string }): React.JSX.Element | null {
+  const t = useT();
+  const series = useTokenSeries(peer);
+  if (series === undefined) return null;
+  return (
+    <>
+      <Histogram series={series} height={CARD_H} />
+      <p className="agent-card-scale">
+        <span>{t("hourly")}</span>
+        <span>{t("per-minute")}</span>
+      </p>
+      <p className="agent-card-row">
+        <span>{t("Context")}</span>
+        {orbText(series.current, series.maxThreshold, t("tok")).title}
+      </p>
+    </>
   );
 }

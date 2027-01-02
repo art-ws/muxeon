@@ -6,6 +6,7 @@
 // backdrop click-away mirrors the toolbar filter menus (no blocking dialogs).
 
 import { useState } from "react";
+import { useDismiss } from "./Sheet";
 import { useT } from "./i18n-context";
 import { IconGear, IconPower, IconShelf, IconUser } from "./icons";
 
@@ -30,6 +31,7 @@ export function AccountMenu(props: {
 }): React.JSX.Element {
   const t = useT();
   const [open, setOpen] = useState(false);
+  useDismiss(open, () => setOpen(false));
   const menu = t("account menu");
   const who =
     props.title !== undefined && props.operator !== undefined

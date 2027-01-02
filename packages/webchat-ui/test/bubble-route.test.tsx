@@ -1,8 +1,7 @@
-// The bubble's route line (§12.7, FR-148): every message names its sender and
-// its recipient in front of the time. The bubble SIDE carries that information
-// only while the chat has two distinct ends — a note to self (§17.7) has the
-// same name on both, and a broadcast bubble (§15) says nothing about the target
-// it went to. Rendered, not reasoned about: the meta line lives in JSX.
+// The bubble's route line (§12.7, FR-148; §25.5, FR-235): "who → whom" is printed where
+// the bubble SIDE does not say it — a note to self (§17.7) has the same name on both
+// ends, a broadcast bubble (§15) says nothing about its target. In a 1:1 chat the side
+// says it, and the route waits in the time's tooltip. Rendered, not reasoned about.
 
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -46,16 +45,15 @@ const meta = (peer: PeerInfo, rec: ChatRecord): string =>
   ).split('class="bubble-meta">')[1] ?? "";
 
 describe("bubble route (§12.7, FR-148)", () => {
-  test("an outgoing bubble names both ends BEFORE the time", () => {
-    const out = meta(agent, record({}));
-    expect(out).toStartWith('<span class="bubble-route">alex → dev</span>');
-    expect(out.indexOf("bubble-route")).toBeLessThan(out.indexOf(TIME));
+  test("a 1:1 chat does not print it — the side already says who wrote", () => {
+    expect(meta(agent, record({}))).not.toContain("bubble-route");
+    expect(meta(agent, record({ from: "dev", to: "alex" }))).not.toContain("bubble-route");
   });
 
-  test("an incoming bubble reads the other way round", () => {
-    expect(meta(agent, record({ from: "dev", to: "alex" }))).toContain(
-      '<span class="bubble-route">dev → alex</span>',
-    );
+  test("where it is printed, it stands BEFORE the time", () => {
+    const out = meta(tag, record({ to: "infra" }));
+    expect(out).toStartWith('<span class="bubble-route">alex → infra</span>');
+    expect(out.indexOf("bubble-route")).toBeLessThan(out.indexOf(TIME));
   });
 
   test("a note to self spells out both ends (§17.7) — the side cannot", () => {
@@ -68,7 +66,7 @@ describe("bubble route (§12.7, FR-148)", () => {
     expect(out).toContain('<span class="bubble-route">alex → infra</span>');
   });
 
-  test("the time itself is still there, after the route", () => {
+  test("the time itself is always there", () => {
     expect(meta(agent, record({}))).toContain(TIME);
   });
 });

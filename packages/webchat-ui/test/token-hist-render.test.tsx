@@ -46,9 +46,10 @@ describe("histogram canvas (§12.8, FR-103; T344)", () => {
     expect(out).toContain(">hourly</title>");
     expect(out).toContain(">per-minute</title>");
     // one visible column per zone (the first of each has no predecessor ⇒ no spend)
-    expect(out.match(/<rect/g)?.length).toBe(4); // 2 washes + 2 columns
+    expect(out.match(/<rect/g)?.length).toBe(2); // the washes
+    expect(out.match(/<path/g)?.length).toBe(2); // the columns
     for (const w of out.matchAll(/<rect [^>]*width="(\d+)"/g)) {
-      expect([2 * SLOT_W, 60 * SLOT_W, SLOT_W]).toContain(Number(w[1]));
+      expect([2 * SLOT_W, 60 * SLOT_W]).toContain(Number(w[1]));
     }
   });
 
@@ -68,6 +69,13 @@ describe("histogram canvas (§12.8, FR-103; T344)", () => {
     const out = draw(series, 0);
     expect(out).toContain(`width="${(2 + 60) * SLOT_W}"`);
     expect(out).toContain(">per-minute</title>");
+  });
+
+  test("a column has a round top and leaves a gap to its neighbour (§25.3)", () => {
+    const d = draw(series, 1000).match(/<path d="([^"]+)"/)?.[1] ?? "";
+    const width = Number(d.match(/a[\d.]+ [\d.]+ 0 0 1 ([\d.]+) 0/)?.[1]);
+    expect(width).toBe(SLOT_W - 2);
+    expect(d).toEndWith("V22z"); // it stands on the baseline
   });
 
   test("every column carries its time + spend tooltip", () => {

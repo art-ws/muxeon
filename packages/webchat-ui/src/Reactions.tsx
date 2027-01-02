@@ -74,6 +74,8 @@ export function ReactionBar(props: {
   onReply?: (() => void) | undefined;
   /** An agent's text: offer to read it aloud (§24.7), when this server can. */
   speakable?: boolean | undefined;
+  /** The picker asked for from outside — the touch menu of the bubble (§25.7). */
+  picker?: { readonly open: boolean; readonly close: () => void };
 }): React.JSX.Element | null {
   const t = useT();
   const api = useReactions();
@@ -96,6 +98,11 @@ export function ReactionBar(props: {
   ) {
     return null;
   }
+
+  const closePicker = (): void => {
+    setPicking(false);
+    props.picker?.close();
+  };
 
   const act = async (key: string, remove: boolean): Promise<void> => {
     setFailed(null);
@@ -151,12 +158,12 @@ export function ReactionBar(props: {
         <SpeechButton speech={speech} peer={props.peer} messageId={props.messageId} />
       )}
       {failed !== null && <span className="reaction-error">{failed}</span>}
-      {picking && (
+      {(picking || props.picker?.open === true) && (
         <ReactionPicker
           placed={new Set(reactions.filter((r) => r.mine).map((r) => r.key))}
-          onClose={() => setPicking(false)}
+          onClose={closePicker}
           onPick={(key) => {
-            setPicking(false);
+            closePicker();
             void act(key, false);
           }}
         />

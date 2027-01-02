@@ -4,14 +4,18 @@
 // (React elements only, no innerHTML — §12.6) plus copy/source hover actions.
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { AgentCard } from "./AgentCard";
 import { AlarmBanner } from "./Alarms";
 import { ConsoleDialog } from "./Console";
 import { FilterNote } from "./FilterNote";
 import { MessageText } from "./MessageText";
+import { BackButton, type PhoneSearch, SearchButton, SearchRow } from "./PhoneBar";
 import { ReactionBar } from "./Reactions";
 import { RzArrows } from "./RzArrows";
-import { SessionClock } from "./SessionClock";
+import { usePeerClock } from "./SessionClock";
+import { useDismiss } from "./Sheet";
 import { TokenMeter } from "./TokenMeter";
+import { TouchActions, tapsBubble } from "./TouchActions";
 import { alarmLook, alarmRecordLevel } from "./alarm-look";
 import { alarmStyle } from "./alarms-context";
 import { agentAction, blobUrl, clearHistory, exportHistoryUrl, setAgentPaused } from "./api";
@@ -30,11 +34,14 @@ import {
   IconPlay,
   IconPower,
   IconRotate,
+  IconSearch,
   IconSend,
   IconTag,
   IconTrash,
   IconX,
 } from "./icons";
+import { PHONE, TOUCH, useMedia } from "./media";
+import { openHash } from "./nav";
 import {
   chatSurface,
   dotClass,
@@ -45,6 +52,7 @@ import {
 } from "./peer-surface";
 import { quotePreview, quoteWorthShowing } from "./quote";
 import { routeHash } from "./route";
+import { clockTitle } from "./session-clock";
 import { type ChatThread, peerOf } from "./store";
 import { TimeStamp } from "./timestamp";
 import {
@@ -110,8 +118,9 @@ export function ChatView(props: {
   topicControl?: React.ReactNode;
   /** A one-line notice under the header — e.g. the open topic was deleted (§23.3). */
   notice?: string;
+  /** The message filter as the phone layout shows it (§25.6) — in the header. */
+  search?: PhoneSearch;
 }): React.JSX.Element {
-  const t = useT();
   const peer = props.peer;
   const surface = chatSurface(peer);
   // Groups & tags (§15) are input-only broadcast targets — a one-directional
@@ -130,6 +139,7 @@ export function ChatView(props: {
         {...(props.follow !== undefined ? { follow: props.follow } : {})}
         {...(props.query !== undefined ? { query: props.query } : {})}
         {...(props.anchor !== undefined ? { anchor: props.anchor } : {})}
+        {...(props.search !== undefined ? { search: props.search } : {})}
       />
     );
   }
@@ -139,56 +149,13 @@ export function ChatView(props: {
   const person = surface === "person";
   return (
     <>
-      <header className="chat-header">
-        <span className={dotClass(peer)} />
-        {/* rendezvous markers (FR-105): after the activity dot, before the name */}
-        {peer !== undefined && <RzArrows peer={peer} />}
-        {/* the configured title labels the chat, the name stays in the tooltip
-            (FR-156) — the header is a label surface, not an address */}
-        <strong
-          className={peer?.atWipLimit === true ? "at-wip" : undefined}
-          title={nameTooltip(peer)}
-        >
-          {peerLabel(peer)}
-        </strong>
-        {/* Pause chip (§16.6, FR-120): the operator-declared do-not-disturb, shown
-            BESIDE the live status — the session may well be idle or busy. For a
-            person the same flag IS do-not-disturb (§17.8, FR-134). */}
-        {peer?.paused === true && (
-          <span
-            className="paused-chip"
-            title={t(
-              person
-                ? "messages from others are rejected — do not disturb"
-                : "messages to this agent are rejected",
-            )}
-          >
-            <IconPause size={12} /> {t(person ? "do not disturb" : "paused")}
-          </span>
-        )}
-        <span className="chat-status">
-          {peer?.status === "busy" ? (
-            <>
-              {t("thinking…")}
-              {peer.busySince !== undefined && <BusyTimer since={peer.busySince} />}
-            </>
-          ) : (
-            t(person ? liveLabel(peer) : (peer?.status ?? ""))
-          )}
-        </span>
-        {/* session clock (§5.5, FR-197): "up 3d · quiet 2h" — the status says what
-            the agent IS, these two spans say for how long. Agents only: a person
-            has no session to be up, and no signals to be quiet between. */}
-        {peer !== undefined && !person && <SessionClock peer={peer.name} />}
-        {!person && props.topicControl}
-        {/* token meter (§12.8, FR-103) fills the empty span between status and the
-            kebab; hidden when the Settings token-usage switch is off (FR-72) and
-            for a person — a human burns no tokens and has no series to ask for */}
-        {peer !== undefined && !person && (props.showTokens ?? true) && (
-          <TokenMeter peer={peer.name} />
-        )}
-        {peer !== undefined && <ChatActionsMenu key={peer.name} peer={peer} />}
-      </header>
+      <PeerHeader
+        peer={peer}
+        person={person}
+        showTokens={props.showTokens ?? true}
+        topicControl={props.topicControl}
+        search={props.search}
+      />
       {/* the quiet part of an alarm (§22.6.6): where "Open chat" lands, with the
           options still at hand — agents only, a person raises no alarm */}
       {peer !== undefined && !person && <AlarmBanner agent={peer.name} />}
@@ -211,6 +178,104 @@ export function ChatView(props: {
   );
 }
 
+// The header of a 1:1 chat. One row on a desk; on a phone (§25.6) the same pieces make
+// two lines — who, then "status · topic" — with ‹ before them and the context after, and
+// the name opens the agent card. It is a component of its own because the clock ticks
+// here: the feed below must not re-render with it.
+function PeerHeader(props: {
+  peer: PeerInfo | undefined;
+  person: boolean;
+  showTokens: boolean;
+  topicControl?: React.ReactNode;
+  search?: PhoneSearch | undefined;
+}): React.JSX.Element {
+  const t = useT();
+  const { peer, person } = props;
+  const agent = person ? undefined : peer;
+  const phone = useMedia(PHONE);
+  const [card, setCard] = useState(false);
+  // a person has no session to be up, and no signals to be quiet between
+  const clock = usePeerClock(agent);
+  const since = clock === undefined ? undefined : clockTitle(clock, t);
+  // the configured title labels the chat, the name stays in the tooltip (FR-156) —
+  // the header is a label surface, not an address; the session clock joins it (§25.4)
+  const title = [nameTooltip(peer), since].filter((part) => part !== undefined).join(" · ");
+  const name = (
+    <strong
+      className={peer?.atWipLimit === true ? "at-wip" : undefined}
+      title={title === "" ? undefined : title}
+    >
+      {peerLabel(peer)}
+    </strong>
+  );
+  const openCard = phone && agent !== undefined ? () => setCard(true) : undefined;
+  return (
+    <header className="chat-header">
+      <BackButton />
+      <span className="chat-title">
+        <span className={dotClass(peer)} title={since} />
+        {/* rendezvous markers (FR-105): after the activity dot, before the name */}
+        {peer !== undefined && <RzArrows peer={peer} />}
+        {openCard === undefined ? (
+          name
+        ) : (
+          <button type="button" className="chat-name" aria-haspopup="dialog" onClick={openCard}>
+            {name}
+          </button>
+        )}
+        {/* Pause chip (§16.6, FR-120): the operator-declared do-not-disturb, shown
+            BESIDE the live status — the session may well be idle or busy. For a
+            person the same flag IS do-not-disturb (§17.8, FR-134). */}
+        {peer?.paused === true && (
+          <span
+            className="paused-chip"
+            title={t(
+              person
+                ? "messages from others are rejected — do not disturb"
+                : "messages to this agent are rejected",
+            )}
+          >
+            <IconPause size={12} /> {t(person ? "do not disturb" : "paused")}
+          </span>
+        )}
+      </span>
+      <span className="chat-sub">
+        <span className="chat-status" title={since}>
+          {peer?.status === "busy" ? (
+            <>
+              {t("thinking…")}
+              {peer.busySince !== undefined && <BusyTimer since={peer.busySince} />}
+            </>
+          ) : (
+            t(person ? liveLabel(peer) : (peer?.status ?? ""))
+          )}
+        </span>
+        {clock?.stalled !== undefined && (
+          <span className="stalled-chip" title={since}>{`${t("quiet")} ${clock.stalled}`}</span>
+        )}
+        {!person && props.topicControl}
+      </span>
+      {/* token meter (§12.8, FR-103) fills the empty span between status and the
+          kebab; hidden when the Settings token-usage switch is off (FR-72) and
+          for a person — a human burns no tokens and has no series to ask for */}
+      {agent !== undefined && props.showTokens && (
+        <TokenMeter peer={agent.name} onOpen={openCard} />
+      )}
+      {peer !== undefined && (
+        <ChatActionsMenu
+          key={peer.name}
+          peer={peer}
+          onSearch={props.search === undefined ? undefined : () => props.search?.onOpen(true)}
+        />
+      )}
+      {props.search !== undefined && <SearchRow search={props.search} />}
+      {card && agent !== undefined && (
+        <AgentCard peer={agent} showTokens={props.showTokens} onClose={() => setCard(false)} />
+      )}
+    </header>
+  );
+}
+
 // The group/tag chat (§15, FR-106/FR-107): a ONE-DIRECTIONAL broadcast view.
 // The header shows the target's name + its icon and a "broadcast → <members>"
 // subheader (a group resolves hierarchically server-side); there is NO status
@@ -228,6 +293,7 @@ function BroadcastChatView(props: {
   follow?: boolean;
   query?: string;
   anchor?: string | undefined;
+  search?: PhoneSearch;
 }): React.JSX.Element {
   const t = useT();
   const { peer } = props;
@@ -236,6 +302,7 @@ function BroadcastChatView(props: {
   return (
     <>
       <header className="chat-header broadcast-header">
+        <BackButton />
         <span className="broadcast-icon">
           {isGroup ? <IconGroup size={16} /> : <IconTag size={16} />}
         </span>
@@ -245,6 +312,8 @@ function BroadcastChatView(props: {
             ? `${t("broadcast →")} ${members.join(", ")}`
             : t(isGroup ? "broadcast group (no members)" : "broadcast tag (no members)")}
         </span>
+        {props.search !== undefined && <SearchButton search={props.search} />}
+        {props.search !== undefined && <SearchRow search={props.search} />}
       </header>
       <MessageFeed
         peerName={peer.name}
@@ -352,6 +421,9 @@ function MessageFeed(props: {
   }, [props.anchor, records, props.thread.loaded, props.thread.nextBefore]);
 
   const t = useT();
+  // A finger has no hover: a tap on a bubble opens its actions, one bubble at a time.
+  const touch = useMedia(TOUCH);
+  const [acting, setActing] = useState<string | undefined>(undefined);
   return (
     <>
       {filtering && (
@@ -374,6 +446,14 @@ function MessageFeed(props: {
               record={record}
               mine={isMine(record.from, props.self, props.isPeer)}
               phase={props.phases[record.id]}
+              {...(touch
+                ? {
+                    acting: acting === record.id,
+                    onActing: (on: boolean) => setActing(on ? record.id : undefined),
+                  }
+                : {})}
+              /* who → whom is said aloud only where the side does not say it (§25.5) */
+              showRoute={selfView || record.from === record.to || props.reactable !== true}
               /* In the self-chat (§17.7) the feed is the aggregate of every pair,
                  so a bubble's link opens the chat it actually belongs to (the
                  jump-to-the-pair of FR-128); elsewhere it is this chat. */
@@ -402,9 +482,14 @@ function MessageFeed(props: {
 // History items (FR-84): Export JSON is a plain download link (harmless,
 // no confirm); Clear chat drops the pair's whole server-side log — the
 // thread empties through the history-cleared WS push, not a local guess.
-function ChatActionsMenu(props: { peer: PeerInfo }): React.JSX.Element {
+function ChatActionsMenu(props: {
+  peer: PeerInfo;
+  /** A phone has no topbar over the chat — the message filter is an item here (§25.6). */
+  onSearch?: (() => void) | undefined;
+}): React.JSX.Element {
   const t = useT();
   const [open, setOpen] = useState(false);
+  useDismiss(open, () => setOpen(false));
   // Console (§12.9, FR-160) — the entry the operator's Screen Live grew into
   // (T228 moved it here from the composer's "+" menu: a console is an action on
   // the AGENT, not a way to compose a message; T270 made it interactive).
@@ -436,6 +521,19 @@ function ChatActionsMenu(props: { peer: PeerInfo }): React.JSX.Element {
           {/* biome-ignore lint/a11y/useKeyWithClickEvents: a transparent click-away backdrop, the menu buttons carry the keyboard path */}
           <span className="menu-backdrop" onClick={() => setOpen(false)} />
           <span className="filter-menu" role="menu">
+            {props.onSearch !== undefined && (
+              <button
+                type="button"
+                role="menuitem"
+                className="filter-option phone-only"
+                onClick={() => {
+                  setOpen(false);
+                  props.onSearch?.();
+                }}
+              >
+                <IconSearch size={14} /> {t("Search messages")}
+              </button>
+            )}
             {canWatch && (
               <button
                 type="button"
@@ -654,6 +752,11 @@ function Bubble(props: {
   quote?: { id: string; record: ChatRecord | undefined } | undefined;
   /** Quote THIS message in the composer; absent ⇒ no reply button. */
   onReply?: () => void;
+  /** Print `from → to` (FR-148); otherwise it waits in the time's tooltip (§25.5). */
+  showRoute: boolean;
+  /** Touch only (§25.7): is this bubble's action row open, and the tap that flips it. */
+  acting?: boolean;
+  onActing?: (on: boolean) => void;
 }): React.JSX.Element {
   const t = useT();
   const { text, blobs } = payloadParts(props.record.payload);
@@ -679,11 +782,24 @@ function Bubble(props: {
   // An alarm's trace (§22.6.6): the answer or receipt a person sent from the modal
   // or the banner wears the alarm's color as a stripe.
   const alarmLevel = alarmRecordLevel(props.record);
+  const [sourceOn, setSourceOn] = useState(false);
+  const source = { on: sourceOn, set: setSourceOn };
+  const [picking, setPicking] = useState(false);
+  const route = `${props.record.from} → ${props.record.to}`;
+  const speakable = props.speakable === true && !props.mine && !asIs && text !== undefined;
   return (
     <div className={`bubble-row ${props.mine ? "mine" : "theirs"}`}>
       <div
         className={`bubble${alarmLevel !== undefined ? " bubble-alarm alarm-themed" : ""}`}
         data-msg-id={props.record.id}
+        onClick={
+          props.onActing === undefined
+            ? undefined
+            : (event) => {
+                const selected = getSelection()?.isCollapsed === false;
+                if (tapsBubble(event.target, selected)) props.onActing?.(props.acting !== true);
+              }
+        }
         {...(alarmLevel !== undefined ? { style: alarmStyle(alarmLook(alarmLevel).hue) } : {})}
       >
         {/* the quoted message (FR-178): author + one trimmed line, clickable —
@@ -695,7 +811,7 @@ function Bubble(props: {
             title={t("Go to the quoted message")}
             disabled={quoteHash === undefined}
             onClick={() => {
-              if (quoteHash !== undefined) location.hash = quoteHash;
+              if (quoteHash !== undefined) openHash(quoteHash);
             }}
           >
             <span className="bubble-quote-author">{quote.record?.from ?? t("quoted message")}</span>
@@ -706,38 +822,61 @@ function Bubble(props: {
           (asIs ? (
             <pre className="raw-output">{text}</pre>
           ) : (
-            <MessageText text={text} {...(messageHash !== undefined ? { messageHash } : {})} />
+            <MessageText
+              text={text}
+              source={source}
+              {...(messageHash !== undefined ? { messageHash } : {})}
+            />
           ))}
         {blobs.map((blob) => (
           <MediaBubble key={blob.blob} blob={blob} />
         ))}
-        {/* The bottom row under the content, above the meta line (§19.9): badges
-            (a count only from 2 up), the trigger that opens the picker — and,
-            since the operator's request of 2026-08-21, the REPLY button (FR-178).
-            An attachment-only bubble gets the row too: it is answerable as well. */}
-        {props.reactable === true && props.chatPeer !== undefined && (
-          <ReactionBar
-            peer={props.chatPeer}
+        {/* One row under the content (§25.5): badges (a count only from 2 up), the
+            trigger that opens the picker, the REPLY button (FR-178) and ▶ on the left,
+            the time on the right. An attachment-only bubble gets it too. */}
+        <span className="bubble-foot">
+          {props.reactable === true && props.chatPeer !== undefined && (
+            <ReactionBar
+              peer={props.chatPeer}
+              messageId={props.record.id}
+              {...(props.onReply !== undefined ? { onReply: props.onReply } : {})}
+              speakable={speakable}
+              picker={{ open: picking, close: () => setPicking(false) }}
+            />
+          )}
+          <span className="bubble-meta">
+            {/* Route in front of the time (FR-148): a note to SELF (§17.7) has the same
+                name on both ends and a broadcast bubble (§15) hides which target it went
+                to — there the side says nothing. In a 1:1 chat it does, and the route
+                steps back into the tooltip (§25.5). */}
+            {props.showRoute && (
+              <>
+                <span className="bubble-route">{route}</span>{" "}
+              </>
+            )}
+            <TimeStamp ts={props.record.ts} {...(props.showRoute ? {} : { note: route })} />
+            {props.mine && props.phase !== undefined && (
+              <span className={`tick ${props.phase}`} title={props.phase}>
+                {" "}
+                {PHASE_TICK[props.phase]}
+              </span>
+            )}
+          </span>
+        </span>
+        {props.acting === true && (
+          <TouchActions
+            peer={props.chatPeer ?? ""}
             messageId={props.record.id}
-            {...(props.onReply !== undefined ? { onReply: props.onReply } : {})}
-            speakable={props.speakable === true && !props.mine && !asIs && text !== undefined}
+            text={text}
+            hash={messageHash}
+            onReply={props.onReply}
+            speakable={speakable}
+            reactable={props.reactable === true && props.chatPeer !== undefined}
+            source={source}
+            onReact={() => setPicking(true)}
+            onClose={() => props.onActing?.(false)}
           />
         )}
-        <span className="bubble-meta">
-          {/* Route in front of the time (FR-148): the bubble side alone says who
-              wrote it only as long as the chat has two distinct sides — a note to
-              SELF (§17.7) has the same name on both ends and a broadcast bubble
-              (§15) hides which target it went to. The same `from → to` idiom as
-              the transport journal (FR-48), one text node so it wraps as a unit. */}
-          <span className="bubble-route">{`${props.record.from} → ${props.record.to}`}</span>{" "}
-          <TimeStamp ts={props.record.ts} />
-          {props.mine && props.phase !== undefined && (
-            <span className={`tick ${props.phase}`} title={props.phase}>
-              {" "}
-              {PHASE_TICK[props.phase]}
-            </span>
-          )}
-        </span>
       </div>
     </div>
   );

@@ -688,21 +688,40 @@ no `to` is fanned out to every `role:"admin"` user — one addressed copy each.
 With no admins configured, `to` stays mandatory and such a file is rejected as
 before.
 
-### 8.1a2 "up 3d · quiet 2h": the session clock in the chat header (§5.5, FR-197)
+### 8.1a2 The session clock: how long, not only what (§5.5, FR-197, FR-234)
 
-Between the status and the token meter an agent chat shows two spans: how long
-the session has been up, and how long the agent has shown no sign of life. The
-status names the state, these name its duration — an agent `idle` since yesterday
-and one that answered a minute ago look identical without them, and a `busy` peer
-whose quiet span keeps growing is a turn that stopped moving.
+Hover the dot, the name or the status in an agent's header: "session up for 3d ·
+last sign of life 2h ago (tokens)". The status names the state, these two spans
+name its duration. On a phone they are two rows of the agent card (§8.1a3).
 
-Hover for the long form, including WHICH signal was the newest: a routed message,
-a turn boundary, or the token gauge moving (§12.8 — the sign of an agent working
-on its own local task, with nothing crossing the transport). Two honest details
-worth knowing: a `down` agent shows only the quiet half (there is no uptime to
-report), and when the coordinator has witnessed nothing at all since it started,
-the chip reads `quiet ≥12m` — a floor, not a measurement, with the tooltip saying
-so in words. A person's chat has no chip: a human has no session.
+One case is printed in the header itself: a `busy` agent with no sign of life for
+**10 minutes or more** wears a `quiet 12m` mark — that is a turn that has probably
+stopped moving.
+
+The signal in brackets is the newest one: a routed message, a turn boundary, or the
+token gauge moving (§12.8 — the sign of an agent working on its own local task, with
+nothing crossing the transport). Two honest details: a `down` agent has no uptime to
+report, and when the coordinator has witnessed nothing since it started, the span is
+a floor — `≥12m` — and the tooltip says so in words. A person has no session and no
+clock.
+
+### 8.1a3 On a phone (§25, FR-236…FR-238)
+
+A window up to 720px wide gets the phone layout, whatever the device. One screen
+shows one thing: the list, or a chat, or a page; `‹`, the browser's back button and
+the back gesture all return to the list. An open menu is closed by "back" first.
+
+- **The header** holds the name, `status · topic`, the context percentage and `⋮`.
+  Tap the name or the percentage for the agent card: the token histogram, the
+  context, the session clock. The message filter is in `⋮`.
+- **A message** shows its actions when tapped: reply, read aloud, copy, and the rest
+  under "More". Tap again to put them away.
+- **Enter** is a new line where the pointer is a finger; the button sends.
+- **Home screen:** use "Add to Home Screen" in the phone's browser — the panel then
+  opens without an address bar. It still needs the network, and it sends no push
+  notifications.
+
+The microphone and the voice mode need HTTPS, like everywhere outside `localhost`.
 
 ### 8.1b Token accounting: the context meter in the chat header (§12.8, FR-103)
 
@@ -711,8 +730,9 @@ histogram across the last 24h, and — pinned right — a health orb with the
 percentage of the ceiling. **Hover the orb for the exact count and the ceiling it
 is a percentage of**.
 
-The histogram is drawn on a grid of real time: every column is **5px wide,
-always**, and a stretch with no samples leaves an empty slot of the same width —
+The histogram is drawn on a grid of real time: every column takes a **5px slot,
+always**, and a stretch with no samples leaves an empty slot of the same width, marked
+by a faint dot on the baseline —
 so distance across the histogram means elapsed time, not "how many samples there
 happen to be". The recent per-minute zone (purple) always covers its whole
 `minuteSpan`, so it keeps one width; the older per-hour zone (blue) takes

@@ -21,7 +21,12 @@ export function relativeTime(ts: number, now: number, lang: string): string {
 }
 
 /** A message time with the on-hover "full date · relative" tooltip (FR-151). */
-export function TimeStamp(props: { ts: number; className?: string }): React.JSX.Element {
+export function TimeStamp(props: {
+  ts: number;
+  className?: string;
+  /** Said ahead of the date in the tooltip — a 1:1 bubble keeps its route there (§25.5). */
+  note?: string;
+}): React.JSX.Element {
   const [title, setTitle] = useState<string>();
   return (
     <span
@@ -29,7 +34,7 @@ export function TimeStamp(props: { ts: number; className?: string }): React.JSX.
       {...(title !== undefined ? { title } : {})}
       onMouseEnter={() =>
         setTitle(
-          `${new Date(props.ts).toLocaleString()} · ${relativeTime(props.ts, Date.now(), loadLang())}`,
+          `${props.note === undefined ? "" : `${props.note} · `}${new Date(props.ts).toLocaleString()} · ${relativeTime(props.ts, Date.now(), loadLang())}`,
         )
       }
     >
