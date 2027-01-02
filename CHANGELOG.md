@@ -1,3 +1,15 @@
+## [0.1.35](https://github.com/art-ws/muxeon/compare/v0.1.34...v0.1.35) (2027-01-02)
+
+
+### Changes
+
+* **T387:** the synthesis command is told whose answer it reads (MUXEON_AGENT_NAME)
+
+  A command may now give each agent a voice of its own. It is a variable and not an option, so a command that refuses unknown options keeps working. The server's value wins over tts.env; without an agent (`voice check`) the variable is unset. ([3ab11b5](https://github.com/art-ws/muxeon/commit/3ab11b5393e22f4fd15364f19f9d037aa3166a38))
+* **T388:** waves over the voice line show who is speaking
+
+  A cold blue standing wave glides while the mode listens and grows with the person's voice; four bright interfering ones run while an answer is prepared (low) and heard (following its loudness, taken from the sound itself). The line now also says that the voice is being prepared. ([33315c5](https://github.com/art-ws/muxeon/commit/33315c559e9776f701b94fb92c978a2c819f5bef))
+
 ## [0.1.34](https://github.com/art-ws/muxeon/compare/v0.1.33...v0.1.34) (2027-01-01)
 
 
