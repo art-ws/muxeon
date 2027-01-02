@@ -37,8 +37,11 @@ function boot(script: string, configured?: string) {
     JSON.stringify({
       // the sweep treats everything older than 1ms as prunable — only references protect
       server: { port: 0, mcp: false, queueDir: "./queue", retain: { age: "1ms", count: 1 } },
-      agents: [{ name: "writer", type: "dummy", tmux: "writer-s" }],
-      topology: { writer: ["alex"], alex: ["writer"] },
+      agents: [
+        { name: "writer", type: "dummy", tmux: "writer-s" },
+        { name: "editor", type: "dummy", tmux: "editor-s" },
+      ],
+      topology: { writer: ["alex"], editor: ["alex"], alex: ["writer", "editor"] },
       users: [{ name: "alex", auth: { password: "hunter2" }, channels: { webchat: true } }],
       channels: [{ type: "webchat", port: PANEL_PORT, auth: { mode: "users" } }],
       voice: { tts: { command: [configured ?? command], timeout: "20s" } },
@@ -81,10 +84,10 @@ async function panel() {
     });
 }
 
-const reply = (server: Server, id: string) =>
+const reply = (server: Server, id: string, from = "writer") =>
   server.router.route({
     id,
-    from: "writer",
+    from,
     to: "alex",
     kind: "message",
     ts: Date.now(),
@@ -129,6 +132,31 @@ describe("voice mode through the server (§24)", () => {
       await request("/api/history/writer/clear", {});
       await server.retention.sweep();
       expect((await request(blob)).status).toBe(404);
+    } finally {
+      await server.stop();
+    }
+  });
+
+  test("the command is told who answered, asked for by speech or by the button", async () => {
+    const server = await boot('printf %s "$MUXEON_AGENT_NAME" > "$OUT"');
+    try {
+      const request = await panel();
+      const heard = (peer: string, id: string): Promise<string> =>
+        until(async () => {
+          const page = (await (await request(`/api/history/${peer}`)).json()) as Page;
+          const blob = page.speech[id]?.blob;
+          return blob && (await (await request(`/api/blobs/${blob}`)).text());
+        });
+      await request("/api/send", { to: "writer", text: "x", id: "m1", voice: { lang: "ru" } });
+      await reply(server, "a1");
+      expect(await heard("writer", "a1")).toBe("writer");
+
+      await reply(server, "a2", "editor"); // not an answer to speech — silent until asked
+      await until(async () => {
+        const path = "/api/history/editor/messages/a2/speech";
+        return (await request(path, { lang: "ru" })).ok || undefined;
+      });
+      expect(await heard("editor", "a2")).toBe("editor");
     } finally {
       await server.stop();
     }

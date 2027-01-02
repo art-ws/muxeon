@@ -1481,6 +1481,11 @@ call runs at a time. The command gets `PATH`, `HOME`, `TMPDIR`, `LANG`, the prox
 variables and `tts.env` — never the server's own secrets. `examples/tts-say` is a
 complete one for macOS.
 
+`MUXEON_AGENT_NAME` in its environment is the name of the agent whose answer is being
+read, as in `agents[].name` — use it to give agents different voices, or ignore it. The
+server sets it, so a value in `tts.env` has no effect; `muxeon voice check` reads nobody's
+answer and leaves it unset.
+
 > A cloud speech service receives the **text of your agents' answers**. That is your
 > decision to make when you choose the command; a local voice keeps them on the machine.
 

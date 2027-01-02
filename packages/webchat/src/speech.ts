@@ -46,8 +46,11 @@ export class SpeechError extends Error {
 }
 
 export interface SpeechHubOptions {
-  /** Text → audio bytes (§24.6.1). One call at a time; rejects with the cause. */
-  synthesize(text: string, lang: string, signal: AbortSignal): Promise<Uint8Array>;
+  /**
+   * Text → audio bytes (§24.6.1); `agent` is whose answer it is. One call at a time;
+   * rejects with the cause.
+   */
+  synthesize(text: string, lang: string, agent: string, signal: AbortSignal): Promise<Uint8Array>;
   /** File extension and mime of what `synthesize` returns. */
   readonly format: string;
   readonly mime: string;
@@ -214,7 +217,7 @@ export class SpeechHub {
     const { text: words, truncated } = speakable(textOf(job.record), this.#options.maxChars);
     if (words === "") return { state: "skipped" };
     try {
-      const bytes = await this.#options.synthesize(words, job.lang, this.#abort.signal);
+      const bytes = await this.#options.synthesize(words, job.lang, job.peer, this.#abort.signal);
       const { format, mime } = this.#options;
       const blob = await this.#options.store(bytes, { name: `speech.${format}`, mime });
       return { state: "ready", blob, mime, ...(truncated ? { truncated } : {}) };

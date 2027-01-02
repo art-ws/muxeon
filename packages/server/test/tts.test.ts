@@ -86,6 +86,26 @@ describe("the synthesis command (§24.6.1)", () => {
     expect(env).not.toContain("top-secret");
   });
 
+  test("the command knows whose answer it reads, and only from the server", async () => {
+    const command = stub('echo "${MUXEON_AGENT_NAME-unset}" > "$OUT"');
+    const named = async (agent?: string, env?: Record<string, string>): Promise<string> => {
+      const config = { command: [command], ...(env !== undefined ? { env } : {}) };
+      const audio = await runTts(config, "x", "ru", {
+        ...(agent !== undefined ? { agent } : {}),
+        env: { PATH: process.env.PATH, MUXEON_AGENT_NAME: "the-server's-own" },
+      });
+      return new TextDecoder().decode(audio).trim();
+    };
+    const configured = { MUXEON_AGENT_NAME: "from-tts-env" };
+    expect(await named("writer")).toBe("writer");
+    expect(await named("editor", configured)).toBe("editor");
+    expect(await named()).toBe("unset"); // not an empty string
+    expect(await named(undefined, configured)).toBe("unset");
+    // …and the options are what they were: a strict command would refuse a new one.
+    const argv = readFileSync(join(dir, "argv"), "utf8").trimEnd().split("\n");
+    expect(argv.filter((arg) => arg.startsWith("--"))).toEqual(["--lang", "--format", "--out"]);
+  });
+
   test("a non-zero exit fails even with a file, and the log text hides tts.env", async () => {
     const command = stub('echo x > "$OUT"; echo "bad key $KEY" >&2; exit 3');
     const error = await failure(command, { env: { KEY: "sk-12345" } });

@@ -1527,7 +1527,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       assertTtsCommand(voice.tts);
       const format = voice.tts.format ?? VOICE_DEFAULT_FORMAT;
       speechHub = new SpeechHub({
-        synthesize: (text, lang, signal) => runTts(voice.tts, text, lang, { signal }),
+        synthesize: (text, lang, agent, signal) => runTts(voice.tts, text, lang, { agent, signal }),
         format,
         mime: TTS_MIME[format],
         maxChars: voice.tts.maxChars ?? VOICE_DEFAULT_MAX_CHARS,

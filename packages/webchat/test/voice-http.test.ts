@@ -38,6 +38,7 @@ const ports = {
 interface Spoken {
   text: string;
   lang: string;
+  agent: string;
 }
 
 async function harness(options: { voice?: boolean; hold?: boolean } = {}) {
@@ -54,8 +55,8 @@ async function harness(options: { voice?: boolean; hold?: boolean } = {}) {
   mkdirSync(join(root, "history", "eve"), { recursive: true });
   const makeHub = (): SpeechHub =>
     new SpeechHub({
-      synthesize: async (text, lang) => {
-        spoken.push({ text, lang });
+      synthesize: async (text, lang, agent) => {
+        spoken.push({ text, lang, agent });
         if (options.hold === true) {
           await new Promise<void>((done) => {
             gate.release = done;
@@ -218,7 +219,7 @@ describe("the answer is read aloud (§24.6.3, FR-225)", () => {
       await h.deliver(answer("a1", { replyTo: "m1" }));
       await h.quiet();
       await Bun.sleep(20);
-      expect(h.spoken).toEqual([{ text: "Стенд работает.", lang: "ru" }]);
+      expect(h.spoken).toEqual([{ text: "Стенд работает.", lang: "ru", agent: "writer" }]);
       const order = h.events.flatMap((event) =>
         event.type === "message" && event.record.id === "a1"
           ? ["text"]

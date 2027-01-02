@@ -4,6 +4,7 @@
 //
 //   <command…> --lang <BCP-47> --format <ext> --out <abs path> [--voice <name>]
 //   text on stdin · exit 0 AND a non-empty regular file = success
+//   MUXEON_AGENT_NAME in the environment = whose answer is being read
 //
 // The text comes from an agent and is untrusted (§8.7): it travels ONLY through stdin,
 // never through argv, and there is no shell. The command gets a short environment of its
@@ -42,6 +43,12 @@ const INHERITED_ENV = [
   ]),
 ];
 
+/**
+ * Whose answer is read, so that a command may give each agent a voice of its own. A
+ * variable and not an option: a command that does not know it must keep working.
+ */
+const AGENT_ENV = "MUXEON_AGENT_NAME";
+
 /** How much of stderr goes to the log. */
 const STDERR_TAIL = 2048;
 /** From SIGTERM to SIGKILL. */
@@ -65,6 +72,8 @@ export function voiceFor(config: VoiceTtsConfig, lang: string): string | undefin
 }
 
 export interface RunTtsOptions {
+  /** The answering agent's topology name; absent ⇒ nobody's answer (`voice check`). */
+  readonly agent?: string;
   readonly signal?: AbortSignal;
   /** Process environment to inherit from; injectable for tests. */
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -87,7 +96,7 @@ export async function runTts(
     if (voice !== undefined) args.push("--voice", voice);
     await execute([...config.command, ...args], text, {
       cwd: dir,
-      env: commandEnv(config, options.env ?? process.env),
+      env: commandEnv(config, options.env ?? process.env, options.agent),
       timeoutMs: parseRetainAge(config.timeout ?? VOICE_DEFAULT_TIMEOUT),
       killGraceMs: options.killGraceMs ?? KILL_GRACE_MS,
       redact: createTextRedactor(Object.values(config.env ?? {})),
@@ -107,13 +116,18 @@ export async function runTts(
 function commandEnv(
   config: VoiceTtsConfig,
   source: Readonly<Record<string, string | undefined>>,
+  agent: string | undefined,
 ): Record<string, string> {
   const env: Record<string, string> = {};
   for (const name of INHERITED_ENV) {
     const value = source[name];
     if (value !== undefined) env[name] = value;
   }
-  return { ...env, ...config.env };
+  Object.assign(env, config.env);
+  // Only the server knows who answered: a value from `tts.env` would be a wrong name.
+  delete env[AGENT_ENV];
+  if (agent !== undefined) env[AGENT_ENV] = agent;
+  return env;
 }
 
 interface ExecuteOptions {
