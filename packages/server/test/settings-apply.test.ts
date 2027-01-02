@@ -36,7 +36,7 @@ describe("applying a change (FR-245)", () => {
     stand = await startStand();
     stand.turns.blocking = true;
     await send("dev", "first");
-    await until(() => stand.host.server.busy().length > 0);
+    await until(() => stand.turns.running > 0);
     await stand.apply([title("Lead")], { leave: true });
     expect(stand.host.status).toMatchObject({ phase: "waiting", waitingFor: ["dev"] });
     await send("ops", "second");
@@ -58,7 +58,7 @@ describe("applying a change (FR-245)", () => {
     stand = await startStand();
     stand.turns.blocking = true;
     await send("dev", "first");
-    await until(() => stand.host.server.busy().length > 0);
+    await until(() => stand.turns.running > 0);
     await stand.apply([title("Lead")], { leave: true });
     stand.turns.blocking = false;
     expect((await stand.call("POST", "/config/hurry")).status).toBe(200);
@@ -71,7 +71,7 @@ describe("applying a change (FR-245)", () => {
     stand = await startStand();
     stand.turns.blocking = true;
     await send("dev", "first");
-    await until(() => stand.host.server.busy().length > 0);
+    await until(() => stand.turns.running > 0);
     await stand.apply([title("Lead")], { leave: true });
     expect((await stand.call("POST", "/config/apply", { changes: [] })).status).toBe(409);
     expect((await stand.call("POST", "/config/cancel")).status).toBe(200);
@@ -85,7 +85,7 @@ describe("applying a change (FR-245)", () => {
     stand = await startStand();
     stand.turns.blocking = true;
     await send("dev", "first");
-    await until(() => stand.host.server.busy().length > 0);
+    await until(() => stand.turns.running > 0);
     await stand.apply([title("Lead")], { leave: true });
     writeFileSync(stand.runtimeFile, '{"name":"by hand"}');
     stand.turns.finish();

@@ -59,6 +59,11 @@ export class Turns {
         : Promise.resolve(),
   });
 
+  /** Turns that can be finished now; an agent is busy a little earlier than that. */
+  get running(): number {
+    return this.#open.length;
+  }
+
   finish(): void {
     for (const resolve of this.#open.splice(0)) resolve();
   }

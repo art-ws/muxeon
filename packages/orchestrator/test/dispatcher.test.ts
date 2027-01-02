@@ -547,6 +547,18 @@ describe("shutdown abort mid-turn (T66, §10.9)", () => {
     expect(jsonFiles(paths.done)).toHaveLength(0); // never completed
   });
 
+  test("an abort DURING the injection is not missed either", async () => {
+    await put("typing");
+    const controller = new AbortController();
+    const dispatcher = makeDispatcher({
+      inject: async () => controller.abort(),
+      awaitTurn: () => new Promise<void>(() => undefined),
+    });
+    const item = take(await dequeue(paths, { skipIds: new Set<string>() }));
+    expect(await dispatcher.processOne(item, controller.signal)).toBe("aborted");
+    expect(jsonFiles(paths.cur)).toHaveLength(1);
+  });
+
   test("an already-aborted signal refuses to start a turn", async () => {
     await put("late");
     const injected: string[] = [];

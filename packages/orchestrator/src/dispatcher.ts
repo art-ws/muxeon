@@ -263,7 +263,9 @@ export class Dispatcher {
       racers.push(
         new Promise<TurnOutcome>((resolve) => {
           onAbort = (): void => resolve("aborted");
-          signal.addEventListener("abort", onAbort, { once: true });
+          if (signal.aborted)
+            onAbort(); // it came during the injection
+          else signal.addEventListener("abort", onAbort, { once: true });
         }),
       );
     }
