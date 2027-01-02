@@ -3,13 +3,13 @@
 //
 //   GET  /                     both layers, secrets hidden, and the revision
 //   GET  /schema               the registry the editor is built from
-//   POST /check   {changes}    what would change, and what is wrong with it
+//   POST /check   {changes, secrets?: names to be stored}   what would change, what is wrong
 //   POST /apply   {revision, changes, wait}
 //   GET  /status               how the last change is going
 //   POST /hurry | /cancel | /confirm
 //   GET  /history,  POST /history/<id>/restore {revision, wait}
 //   PUT  /secrets/<NAME> {value}
-//   POST /agents/<name>/restart
+//   POST /agents/<name>/restart | /kill
 
 import { basename } from "node:path";
 import {
@@ -22,7 +22,7 @@ import {
   maskSecrets,
 } from "@muxeon/config";
 import type { SettingsGateway, SettingsRequest } from "@muxeon/webchat";
-import { type Loaded, accessMoves, staleSessions } from "./draft";
+import { type Loaded, accessMoves } from "./draft";
 import { exposedToGit, jsonText, parseSecrets, secretsFile, writeText } from "./files";
 import type { ServerHost } from "./host";
 
@@ -79,8 +79,8 @@ async function route(host: ServerHost, request: SettingsRequest): Promise<Reply>
     if (version === undefined) return fail(404, "there is no such version");
     return apply(host, request, [{ op: "replace", value: version.runtime ?? {} }]);
   }
-  if (section === "agents" && name !== undefined && action === "restart") {
-    return host.restartAgent(name);
+  if (section === "agents" && name !== undefined) {
+    if (action === "restart" || action === "kill") return host.controlAgent(name, action);
   }
   return fail(404, "not found");
 }
@@ -157,14 +157,18 @@ async function check(host: ServerHost, body: SettingsRequest["body"]): Promise<R
   const changes = parseChanges(body?.changes);
   if (changes === undefined) return fail(400, '"changes" must be a list of edits');
   const loaded = host.read();
-  const draft = await host.draft(loaded, changes);
+  // Names of secrets the editor will store together with the change.
+  const names = Array.isArray(body?.secrets)
+    ? body.secrets.filter((one) => typeof one === "string")
+    : [];
+  const draft = await host.draft(loaded, changes, names);
   return ok({
     revision: loaded.snapshot.revision,
     problems: draft.problems,
     notes: draft.notes,
     diff: draft.diff,
     busy: host.server.busy(),
-    staleSessions: staleSessions(draft.diff, draft.merged),
+    staleSessions: host.staleSessions(draft),
   });
 }
 

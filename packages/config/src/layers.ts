@@ -12,7 +12,7 @@ import { basename, resolve } from "node:path";
 import { type ConfigLocation, RUNTIME_FILE_NAME } from "./discover";
 import { joinPointer } from "./env";
 import { ConfigError } from "./error";
-import { type MergeResult, combine } from "./merge";
+import { type MergeResult, combine, originOf } from "./merge";
 import { resolveRefs } from "./ref";
 import { type ConfigPriority, validateRuntimeConfig } from "./schema";
 
@@ -23,8 +23,6 @@ export interface RuntimeOptions {
   /** `false` ⇒ the runtime file is not read at all — also the way back in. */
   readonly enabled?: boolean;
 }
-
-export type LayerName = "static" | "runtime";
 
 export interface ConfigLayers {
   /** Absolute path of the runtime file, whether or not it exists yet. */
@@ -71,21 +69,6 @@ export function readLayers(
     static: fixed,
     runtime,
     merged: combine(fixed, runtime, priority),
-  };
-}
-
-/** Which file a value came from; undefined — from neither, the default applies. */
-export function originOf(
-  layers: Pick<ConfigLayers, "priority" | "merged" | "runtime">,
-  address: string,
-): { readonly layer: LayerName; readonly covered?: unknown } | undefined {
-  const origin = layers.merged.origins.get(address);
-  if (origin === undefined) return undefined;
-  const upper: LayerName = layers.priority;
-  const lower: LayerName = upper === "runtime" ? "static" : "runtime";
-  return {
-    layer: origin.layer === "upper" ? upper : lower,
-    ...(origin.covered !== undefined ? { covered: origin.covered } : {}),
   };
 }
 

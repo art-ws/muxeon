@@ -3,8 +3,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { discoverConfig, parseLaunchArgs } from "../src/discover";
-import { layersSummary, originOf, readLayers } from "../src/layers";
+import { layersSummary, readLayers } from "../src/layers";
 import { loadConfigFile } from "../src/load";
+import { originOf } from "../src/merge";
 
 let dir: string;
 beforeEach(() => {

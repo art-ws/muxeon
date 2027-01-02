@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { useDismiss } from "./Sheet";
 import { useT } from "./i18n-context";
-import { IconGear, IconPower, IconShelf, IconUser } from "./icons";
+import { IconGear, IconPower, IconShelf, IconSliders, IconUser } from "./icons";
 
 export function AccountMenu(props: {
   /**
@@ -26,6 +26,8 @@ export function AccountMenu(props: {
   onLogout: () => void;
   /** Opens the settings page (T110, FR-76) — an account-menu item. */
   onSettings?: (() => void) | undefined;
+  /** Opens the administration page (§26.9) — administrators only. */
+  onAdmin?: (() => void) | undefined;
   /** Opens the prompt rack page (§20.6, FR-187) — an account-menu item. */
   onPrompts?: (() => void) | undefined;
 }): React.JSX.Element {
@@ -84,6 +86,19 @@ export function AccountMenu(props: {
                 }}
               >
                 <IconGear size={14} /> {t("Settings")}
+              </button>
+            )}
+            {props.onAdmin !== undefined && (
+              <button
+                type="button"
+                role="menuitem"
+                className="filter-option"
+                onClick={() => {
+                  setOpen(false);
+                  props.onAdmin?.();
+                }}
+              >
+                <IconSliders size={14} /> {t("Administration")}
               </button>
             )}
             <button

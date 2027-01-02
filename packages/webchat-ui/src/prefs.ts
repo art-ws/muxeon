@@ -50,7 +50,10 @@ export type BoolPref =
   // Conversation topics (§23.6, FR-217): ON (the default) splits an agent chat
   // into topic feeds; OFF is the panel as it was before §23 — the whole log, sends
   // without a topic. The topbar "topics" tool flips the same pref.
-  | "topics";
+  | "topics"
+  // The view of the administration page (§26.9, FR-249): OFF (the default) is the simple
+  // one. It changes what is shown, never what is stored or who may change it.
+  | "admin-expert";
 
 interface PrefStorage {
   getItem(key: string): string | null;

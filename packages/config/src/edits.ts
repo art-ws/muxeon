@@ -14,6 +14,7 @@ import {
   type Field,
   type KeyedShape,
   type ObjectShape,
+  type RefTarget,
   type Shape,
   type TaggedShape,
   keyOf,
@@ -163,6 +164,39 @@ export function openEnvRefs(tree: Tree): string[] {
   return [...mergeLayers({}, tree).origins.keys()].filter(
     (address) => hasEnvKey(readAt(tree, address)) && fieldAt(tree, address)?.secret === undefined,
   );
+}
+
+/**
+ * The edits that must accompany the removal of a named thing: every field, map key and
+ * connection that mentions it. An agent's rights and connections go with the agent —
+ * otherwise the result names somebody who no longer exists.
+ */
+export function dropReferences(tree: Tree, target: RefTarget, name: string): SettingChange[] {
+  const out: SettingChange[] = [];
+  const named = (to: RefTarget | undefined): boolean =>
+    to === target || (to === "participant" && target !== "adapter" && target !== "channel");
+  const walk = (shape: NodeShape, value: unknown, at: string): void => {
+    if (shape === undefined || absent(value) || hasEnvKey(value)) return;
+    if (shape.kind === "ref" && named(shape.to) && value === name) {
+      out.push({ op: "remove", address: at });
+    } else if (shape.kind === "graph" && named("participant")) {
+      if (mentions(value, name)) out.push({ op: "remove", address: joinPointer(at, name) });
+    } else if (shape.kind === "keyed" && Array.isArray(value)) {
+      for (const item of value) {
+        const key = keyOf(shape, item);
+        if (key !== undefined) walk(itemShape(shape, item), item, joinPointer(at, key));
+      }
+    } else if (isDict(value)) {
+      for (const [key, child] of Object.entries(value)) {
+        const address = joinPointer(at, key);
+        if (shape.kind === "map" && named(shape.keys) && key === name) {
+          out.push({ op: "remove", address });
+        } else walk(childOf(shape, key), child, address);
+      }
+    }
+  };
+  walk(CONFIG_REGISTRY, tree, "");
+  return out;
 }
 
 /** A validator names list items by index; people and edits name them by key. */

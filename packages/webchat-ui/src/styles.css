@@ -4005,6 +4005,455 @@ button.voice-text {
   background: var(--bg-raised);
 }
 
+/* --- administration (§26.9, FR-248) --------------------------------------- */
+
+.admin-header strong {
+  flex: 1;
+}
+
+/* on a desk the list is one click away from a record, like everywhere on a phone */
+.back-button.admin-up {
+  display: flex;
+  align-items: center;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.admin-main .admin-title {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--f5);
+  color: var(--text);
+}
+
+.admin-group + .admin-row {
+  border-top: none;
+}
+
+.admin-where > span + span {
+  display: none;
+}
+
+.admin-row:has(.switch) .admin-control {
+  flex: none;
+}
+
+.admin-mode {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  overflow: hidden;
+}
+
+.admin-mode button {
+  height: var(--ctl);
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: var(--f2);
+  padding: 0 var(--s3);
+  cursor: pointer;
+}
+
+.admin-mode button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.admin {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.admin-nav {
+  width: 200px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  padding: var(--s3) var(--s2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-nav input {
+  margin-bottom: var(--s2);
+}
+
+.admin-section,
+.admin-item {
+  border: none;
+  border-radius: var(--r1);
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  padding: var(--s2) var(--s3);
+  cursor: pointer;
+}
+
+.admin-section:hover,
+.admin-item:hover {
+  background: var(--bg-hover);
+}
+
+.admin-section[aria-current="page"] {
+  background: var(--bg-hover);
+  font-weight: 600;
+}
+
+.admin-main {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.admin-main .settings-section {
+  flex-shrink: 0;
+  max-width: 680px;
+}
+
+.admin-main .settings-section.wide {
+  max-width: 1100px;
+}
+
+.admin-item {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  width: 100%;
+  border-radius: 0;
+  border-top: 1px solid var(--border);
+}
+
+.admin-item-name {
+  overflow-wrap: anywhere;
+}
+
+.admin-control {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+  flex: 0 1 300px;
+}
+
+.admin-row.stacked {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s2);
+}
+
+.admin-row.stacked .admin-control {
+  flex: none;
+}
+
+.admin-text {
+  width: 100%;
+  min-width: 0;
+  cursor: text;
+}
+
+.admin-text.short {
+  width: 9em;
+}
+
+.admin-text.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+textarea.admin-text {
+  resize: vertical;
+}
+
+.settings-select:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.admin-unit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s2);
+  width: 100%;
+}
+
+.admin-color {
+  width: var(--ctl);
+  height: var(--ctl);
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.admin-group {
+  min-width: 0;
+  margin: var(--s3) 0 0;
+  padding: 0 var(--s3) var(--s2);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+}
+
+.admin-group legend {
+  padding: 0 var(--s1);
+  font-size: var(--f2);
+  font-weight: 600;
+}
+
+.admin-pair {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s1) 0;
+}
+
+.admin-nested {
+  position: relative;
+}
+
+.admin-nested > .ghost-button {
+  position: absolute;
+  top: 0;
+  right: var(--s2);
+  background: var(--bg-raised);
+}
+
+.admin-key {
+  flex: 0 0 30%;
+  overflow-wrap: anywhere;
+  font-size: var(--f2);
+}
+
+.admin-pair > .settings-select,
+.admin-pair > .admin-unit {
+  flex: 1;
+}
+
+.admin-record {
+  border-top: 1px solid var(--border);
+  padding: var(--s2) 0;
+}
+
+.admin-record summary {
+  cursor: pointer;
+}
+
+.admin-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s2) 0 var(--s1);
+}
+
+.admin-required,
+.admin-problem {
+  color: var(--failed);
+}
+
+.admin-problem,
+.admin-note {
+  font-size: var(--f1);
+}
+
+.admin-note {
+  color: var(--busy);
+}
+
+.admin-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--s1);
+  border-radius: 50%;
+  background: var(--failed);
+}
+
+.admin-origin {
+  margin-left: var(--s2);
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: var(--f1);
+  color: var(--text-dim);
+}
+
+.admin-origin.own {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.admin-path {
+  margin: var(--s3) 0 0;
+  font-size: var(--f1);
+  color: var(--text-dim);
+}
+
+.admin-ticks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--s1) var(--s3);
+  width: 100%;
+}
+
+.admin-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  overflow-wrap: anywhere;
+}
+
+.admin-matrix {
+  overflow: auto;
+  max-height: 70vh;
+}
+
+.admin-matrix table {
+  border-collapse: collapse;
+  font-size: var(--f2);
+}
+
+.admin-matrix th {
+  font-weight: 400;
+  text-align: left;
+  background: var(--bg-raised);
+  white-space: nowrap;
+}
+
+.admin-matrix thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  vertical-align: bottom;
+}
+
+.admin-matrix thead span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.admin-matrix tbody th {
+  position: sticky;
+  left: 0;
+  padding-right: var(--s3);
+}
+
+.admin-matrix td {
+  border: 1px solid var(--border);
+  text-align: center;
+  padding: 2px;
+}
+
+.admin-matrix tr:hover > * {
+  background: var(--bg-hover);
+}
+
+.admin-one {
+  display: none;
+}
+
+.admin-confirm {
+  margin-top: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r2);
+}
+
+.admin-confirm p {
+  margin: 0 0 var(--s2);
+}
+
+.admin-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+
+.admin-buttons a {
+  text-decoration: none;
+}
+
+.admin-banner {
+  display: block;
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--accent);
+  border-radius: var(--r2);
+  background: var(--bg-raised);
+  overflow-wrap: anywhere;
+}
+
+.admin-banner.warn {
+  border-color: var(--busy);
+}
+
+.admin-banner.bad {
+  border-color: var(--failed);
+}
+
+.admin-banner.good {
+  border-color: var(--idle);
+}
+
+.admin-banner .ghost-button {
+  border-color: var(--border);
+}
+
+.admin-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) var(--s5) calc(var(--s2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--bg-raised);
+}
+
+.admin-bar .admin-buttons {
+  margin: 0;
+}
+
+.admin-review h2 {
+  margin: 0 0 var(--s2);
+  font-size: var(--f5);
+}
+
+.admin-diff {
+  margin: 0 0 var(--s3);
+  padding: 0;
+  list-style: none;
+}
+
+.admin-diff-part {
+  padding-left: var(--s3);
+}
+
+.admin-diff li {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
 /* --- sheets (§25.6, FR-236) ---------------------------------------------- */
 
 .sheet-layer {
@@ -4428,6 +4877,133 @@ button.voice-text {
   .broadcast-actions {
     align-self: stretch;
     margin-bottom: var(--s2);
+  }
+
+  /* administration (§26.9): the sections are a screen, a section is the next one */
+  .admin:not(.picked) > .admin-main {
+    display: none;
+  }
+
+  .admin:not(.picked):has(.admin-main.searching),
+  .admin:not(.picked):has(.admin-banner) {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+
+  .admin:not(.picked):has(.admin-main.searching) > .admin-main,
+  .admin:not(.picked):has(.admin-banner) > .admin-main {
+    display: flex;
+    flex: none;
+    overflow: visible;
+  }
+
+  .admin:not(.picked):has(.admin-banner) > .admin-main:not(.searching) > :not(.admin-banner) {
+    display: none;
+  }
+
+  .admin.picked > .admin-nav {
+    display: none;
+  }
+
+  /* one screen at a time: the header says which */
+  .admin-where > span:first-child {
+    display: none;
+  }
+
+  .admin-where > span + span {
+    display: inline;
+  }
+
+  .admin-mode button {
+    padding: 0 var(--s2);
+  }
+
+  .admin-bar,
+  .admin-bar .admin-buttons {
+    flex-wrap: nowrap;
+    gap: var(--s2);
+    white-space: nowrap;
+  }
+
+  .admin-bar .primary-button {
+    padding: 0 var(--s3);
+  }
+
+  .admin-section[aria-current="page"] {
+    background: none;
+    font-weight: 400;
+  }
+
+  /* a text field is no drop-down: no arrow, and room for the text */
+  .admin-text,
+  .admin-add input,
+  .admin-nav input {
+    background: var(--bg);
+    padding: 0 var(--s4);
+  }
+
+  textarea.admin-text {
+    padding: var(--s3) var(--s4);
+    border-radius: var(--r2);
+  }
+
+  .admin-control .admin-unit {
+    flex-wrap: nowrap;
+  }
+
+  .admin-nav {
+    width: 100%;
+    border: none;
+  }
+
+  .admin-section,
+  .admin-item {
+    min-height: 48px;
+    font-size: var(--f4);
+  }
+
+  .admin-main {
+    padding: var(--s3) var(--s3) var(--s5);
+  }
+
+  .admin-row:not(:has(.switch)) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--s2);
+  }
+
+  .admin-row:not(:has(.switch)) .admin-control {
+    flex: none;
+    justify-content: stretch;
+  }
+
+  .admin-control .settings-select,
+  .admin-add .settings-select {
+    width: 100%;
+  }
+
+  .admin-main .ghost-button,
+  .admin-bar button,
+  .admin-review button,
+  .admin-tick {
+    min-height: var(--ctl);
+  }
+
+  .admin-tick input {
+    width: 20px;
+    height: 20px;
+  }
+
+  .admin-matrix {
+    display: none;
+  }
+
+  .admin-one {
+    display: block;
+  }
+
+  .admin-bar {
+    padding: var(--s2) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));
   }
 
   /* settings and the rack */

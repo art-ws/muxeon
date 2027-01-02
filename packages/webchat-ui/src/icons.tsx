@@ -70,6 +70,16 @@ export const IconGear = (props: IconProps): React.JSX.Element => (
   </Icon>
 );
 
+/** Administration (§26.9) — the sliders of a mixing desk, next to the personal gear. */
+export const IconSliders = (props: IconProps): React.JSX.Element => (
+  <Icon {...props}>
+    <path d="M4 6h10M18 6h2M4 12h2M10 12h10M4 18h8M16 18h4" />
+    <circle cx="16" cy="6" r="2" />
+    <circle cx="8" cy="12" r="2" />
+    <circle cx="14" cy="18" r="2" />
+  </Icon>
+);
+
 /** Sign out / shutdown (FR-65, FR-68) — the power symbol. */
 export const IconPower = (props: IconProps): React.JSX.Element => (
   <Icon {...props}>

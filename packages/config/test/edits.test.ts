@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { type SettingChange, type Tree, addressOf, applyChanges, readAt } from "../src/edits";
+import {
+  type SettingChange,
+  type Tree,
+  addressOf,
+  applyChanges,
+  dropReferences,
+  readAt,
+} from "../src/edits";
 import { combine } from "../src/merge";
 import type { ConfigPriority } from "../src/schema";
 
@@ -162,6 +169,24 @@ describe("point edits of the runtime file (§26.6, FR-243)", () => {
       auth: { passwordHash: "$bob" },
     });
     expect(replaced.problems.map((p) => p.address)).toEqual(["/users/eve/auth/passwordHash"]);
+  });
+
+  test("removing a name takes along everything that mentions it", () => {
+    const tree = {
+      ...FIXED,
+      groups: [{ name: "core" }, { name: "sub", parent: "core" }],
+      users: [{ name: "ann", group: "core", channels: { webchat: true } }],
+      commandGrants: { dev: { ops: ["clear"] }, ops: { dev: ["clear"] } },
+    };
+    const addresses = (target: "agent" | "group" | "channel", name: string) =>
+      dropReferences(tree, target, name).map((change) => "address" in change && change.address);
+    expect(addresses("agent", "ops")).toEqual([
+      "/topology/ops",
+      "/commandGrants/dev/ops",
+      "/commandGrants/ops",
+    ]);
+    expect(addresses("group", "core")).toEqual(["/users/ann/group", "/groups/sub/parent"]);
+    expect(addresses("channel", "webchat")).toEqual(["/users/ann/channels/webchat"]);
   });
 
   test("a validator's index becomes the record's name", () => {

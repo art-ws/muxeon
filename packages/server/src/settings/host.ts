@@ -175,11 +175,15 @@ export class ServerHost {
     );
   }
 
-  async draft(loaded: Loaded, changes: readonly SettingChange[]): Promise<Draft> {
+  async draft(
+    loaded: Loaded,
+    changes: readonly SettingChange[],
+    comingSecrets: readonly string[] = [],
+  ): Promise<Draft> {
     const { config, layers, queueRoot } = this.server;
     return prepareDraft(loaded, changes, {
       location: this.location,
-      env: this.#env,
+      env: (name) => this.#env(name) ?? (comingSecrets.includes(name) ? "to be stored" : undefined),
       adapterTypes: this.adapterTypes(),
       running: { config, merged: layers.merged.value },
       queueRoot,
@@ -224,14 +228,19 @@ export class ServerHost {
         phase: wait && busy.length > 0 ? "waiting" : "restarting",
         by: user,
         ...(wait && busy.length > 0 ? { waitingFor: busy } : {}),
-        staleSessions: staleSessions(draft.diff, draft.merged).filter(
-          (name) => this.server.status(name) !== undefined && this.server.status(name) !== "down",
-        ),
+        staleSessions: this.staleSessions(draft),
       },
     };
     this.#job = job;
     this.#turn = this.#run(job).catch((error) => this.#dead(error));
     return job.status;
+  }
+
+  /** Agents whose running session keeps the old settings until it starts again. */
+  staleSessions(draft: Draft): string[] {
+    return staleSessions(draft.diff, draft.merged).filter(
+      (name) => (this.server.status(name) ?? "down") !== "down",
+    );
   }
 
   /** Do not wait for the busy agents any longer. */
@@ -255,9 +264,12 @@ export class ServerHost {
     return true;
   }
 
-  /** Restarts one agent's session so that it picks up its new command or folder. */
-  async restartAgent(name: string): Promise<{ readonly status: number; readonly body: unknown }> {
-    const path = `/admin/agents/${encodeURIComponent(name)}/restart`;
+  /** One agent's session: anew with its new command or folder, or ended with the agent. */
+  async controlAgent(
+    name: string,
+    action: "restart" | "kill",
+  ): Promise<{ readonly status: number; readonly body: unknown }> {
+    const path = `/admin/agents/${encodeURIComponent(name)}/${action}`;
     const reply = await this.server.adminFetch(
       new Request(`http://127.0.0.1${path}`, { method: "POST" }),
     );

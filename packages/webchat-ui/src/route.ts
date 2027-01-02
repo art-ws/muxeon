@@ -32,7 +32,9 @@ export type Route =
     }
   | { readonly view: "settings" }
   /** The prompt rack page (§20.6, FR-187) — one page, no parameters. */
-  | { readonly view: "prompts" };
+  | { readonly view: "prompts" }
+  /** Administration (§26.9): `#/admin/<section>/<root>/<record>`. */
+  | { readonly view: "admin"; readonly section?: string; readonly record?: string };
 
 export const HOME: Route = { view: "home" };
 
@@ -64,6 +66,20 @@ export function parseRoute(hash: string): Route {
   }
   if (path === "settings") return { view: "settings" };
   if (path === "prompts") return { view: "prompts" };
+  if (path === "admin" || path.startsWith("admin/")) {
+    try {
+      const [, section, root, name] = path.split("/").map(decodeURIComponent);
+      return {
+        view: "admin",
+        ...(section !== undefined && section !== "" ? { section } : {}),
+        ...(root !== undefined && name !== undefined && name !== ""
+          ? { record: `${root}/${name}` }
+          : {}),
+      };
+    } catch {
+      return { view: "admin" };
+    }
+  }
   if (path.startsWith("chat/")) {
     try {
       const rest = path.slice("chat/".length);
@@ -105,6 +121,14 @@ export function routeHash(route: Route): string {
       return "#/settings";
     case "prompts":
       return "#/prompts";
+    case "admin": {
+      const [root = "", ...name] = (route.record ?? "").split("/");
+      const parts = [route.section, ...(route.record === undefined ? [] : [root, name.join("/")])];
+      return [
+        "#/admin",
+        ...parts.flatMap((part) => (part === undefined ? [] : encodeURIComponent(part))),
+      ].join("/");
+    }
     default:
       return "#/";
   }

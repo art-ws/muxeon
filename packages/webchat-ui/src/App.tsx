@@ -2,7 +2,16 @@
 // tested); this layer is wiring and DOM. Agent text renders as TEXT ONLY —
 // React's default escaping is the §12.6 XSS stance, no HTML/markdown injection.
 
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { AccountMenu } from "./AccountMenu";
 import { AlarmCenter } from "./Alarms";
 import { ChatView } from "./Chat";
@@ -112,6 +121,9 @@ const makeReducer =
         return state;
     }
   };
+
+/** Loaded when it is opened: the registry and its forms are nobody's first screen. */
+const AdminPage = lazy(() => import("./admin/AdminPage"));
 
 export function App(): React.JSX.Element {
   const [authed, setAuthed] = useState<boolean | undefined>(undefined);
@@ -319,6 +331,9 @@ export function App(): React.JSX.Element {
                 openHash(routeHash({ view: "settings" }));
               }}
               {...(promptsMenuEntry !== undefined ? { onPrompts: promptsMenuEntry } : {})}
+              {...(role === "admin"
+                ? { onAdmin: () => openHash(routeHash({ view: "admin" })) }
+                : {})}
             />
           )}
         </header>
@@ -1013,6 +1028,12 @@ function Panel(props: {
                     <strong>{t("Prompts")}</strong>
                   </header>
                   <PromptsPage />
+                </main>
+              ) : route.view === "admin" ? (
+                <main className="chat-pane admin-pane">
+                  <Suspense fallback={null}>
+                    <AdminPage section={route.section} record={route.record} />
+                  </Suspense>
                 </main>
               ) : route.view === "settings" ? (
                 <main className="chat-pane">

@@ -25,6 +25,7 @@ import type { ConfigPriority } from "./schema";
 export const DELETE_MARKER = "$delete";
 
 export type Layer = "lower" | "upper";
+export type LayerName = "static" | "runtime";
 
 export interface ValueOrigin {
   readonly layer: Layer;
@@ -69,6 +70,21 @@ export function combine(
   const merged = priority === "runtime" ? mergeLayers(fixed, other) : mergeLayers(other, fixed);
   // Without a runtime file the static one IS the configuration, byte for byte (§10.37).
   return runtime === undefined ? { ...merged, value: fixed } : merged;
+}
+
+/** Which file a value came from; undefined — from neither, the default applies. */
+export function originOf(
+  layers: { readonly priority: ConfigPriority; readonly merged: Pick<MergeResult, "origins"> },
+  address: string,
+): { readonly layer: LayerName; readonly covered?: unknown } | undefined {
+  const origin = layers.merged.origins.get(address);
+  if (origin === undefined) return undefined;
+  const upper: LayerName = layers.priority;
+  const lower: LayerName = upper === "runtime" ? "static" : "runtime";
+  return {
+    layer: origin.layer === "upper" ? upper : lower,
+    ...(origin.covered !== undefined ? { covered: origin.covered } : {}),
+  };
 }
 
 /** `shape` is undefined for a field the registry does not know: it merges by structure. */

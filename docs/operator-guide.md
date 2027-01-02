@@ -239,6 +239,24 @@ What Muxeon keeps in `<config_dir>/state/` (all of it readable by its account on
 Edits by hand keep working: the panel notices that a file differs from what is running,
 shows the difference and applies it when you say so.
 
+### 2.3 The administration page (§26.9, FR-248…FR-250)
+
+**Account menu → Administration** (administrators only): agents, people, connections,
+channels and general settings. Every setting of the configuration is there — the page is
+built from the same description the server checks the files with.
+
+- **Simple / Expert** changes what is shown, in this browser only. *Simple* has what an
+  ordinary setup needs and says when a record holds more. *Expert* has everything, plus
+  agents' rights, agent types, federation, a search, the runtime file as JSON, the whole
+  configuration as one download, and the versions. Next to each value it says which file
+  it comes from; **runtime ×** gives the value back to the static file.
+- **Nothing changes until you apply.** Edits gather in a draft, checked as you type;
+  *Review and apply* lists them as "was → now".
+- **Secrets and passwords** are typed once and never shown: the field only says whether
+  one is set.
+- **Removing** an agent or a person also removes its connections and rights. Its messages
+  stay on the disk; its session ends only if you tick that.
+
 ## 3. Talking to agents through a channel (§3.2)
 
 Address an agent with `@name` anywhere in the message — the first matching
