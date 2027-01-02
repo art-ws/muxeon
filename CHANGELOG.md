@@ -1,3 +1,33 @@
+## [0.1.37](https://github.com/art-ws/muxeon/compare/v0.1.36...v0.1.37) (2027-01-02)
+
+
+### Changes
+
+* **T392:** two settings files, one configuration
+
+  Muxeon now reads a second settings file of the same schema, which it will manage itself, and runs on the union of both. Named lists meet record by record, a null or a $delete mark removes what the other file declares, and either file may be missing or empty. The static file or the command line decides which one wins. ([1d92250](https://github.com/art-ws/muxeon/commit/1d9225087268d1571e89068bc1af6875eea840e4))
+* **T393:** settings written and applied from the panel's API
+
+  An administrator can read, check and apply edits of the runtime file. The server restarts inside its own process, waiting for busy agents or cutting their turns short, and the previous file and server come back when the new settings do not start, when a change of the panel's address or of one's own password is not conf… ([0ebdff1](https://github.com/art-ws/muxeon/commit/0ebdff1a78478d329922ea11f34a37c0a6ddc63d))
+* **T394:** the administration page — every setting, simple and expert view
+
+  The page is built from the configuration registry, so a new setting appears in it with its label, control and checks. Edits gather in a draft, the review lists them as "was → now", and the page follows the change across the restart. ([eb2d2ac](https://github.com/art-ws/muxeon/commit/eb2d2acf1936f5400c28be85e132ec84fe3b1c72))
+* **T395:** the idle-session sweep no longer holds the stop for a minute
+
+  Its sleep between two passes did not hear the abort, so a server with `teardown.idle` stopped only by the 15-second watchdog — and every change applied from the panel would have waited as long. ([0e64fe8](https://github.com/art-ws/muxeon/commit/0e64fe8a417f830794fb386f1b3f21096123d758))
+* **T396:** the first run — from an empty folder to a working panel
+
+  `muxeon --init`, or an empty config, opens a page on this machine only; it asks for a one-time code from the terminal, creates the administrator and optionally the first agent, and gives way to the panel at the same address. ([8e3d121](https://github.com/art-ws/muxeon/commit/8e3d12114e295dddc984e101f41b9278d3f60ad0))
+* **T397:** the administration page's tests do not lean on a neighbour's localStorage
+
+  Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com> ([f13a2d2](https://github.com/art-ws/muxeon/commit/f13a2d269b1f4c5a36100f3635d9b39160855df8))
+* **T397:** voice — send by hand, and the send word leaves nothing behind
+
+  "Manually": a dictated text is only recognized and waits on the line until the send word or the button. The sound now ends right after the message's last word: the beginning of the send word used to come out as a word of its own. A send word the engine closes too early ("отпра") sends as well. ([c1d97b7](https://github.com/art-ws/muxeon/commit/c1d97b7c86c2fa2bbf9b4ad287a65cfb48483e5c))
+* **T398:** a stop that comes while a message is being typed is not missed
+
+  The dispatcher listened for the abort only after the injection; one that came during it was lost, and the stop — or a settings change applied "now" — waited for the end of the turn. The settings tests now wait for the turn itself. ([4a4fa16](https://github.com/art-ws/muxeon/commit/4a4fa163179561352f0664029c38c2c46945309e))
+
 ## [0.1.36](https://github.com/art-ws/muxeon/compare/v0.1.35...v0.1.36) (2027-01-02)
 
 
