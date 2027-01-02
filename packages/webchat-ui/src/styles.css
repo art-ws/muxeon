@@ -3753,6 +3753,39 @@ button.voice-text {
   background: var(--bg-hover);
 }
 
+/* the waves (§24.14, FR-231): a band standing on the composer, over the end of the feed.
+   Text scrolled under it dissolves into the page, so a wave is never read across words. */
+.voice-waves {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 64px;
+  pointer-events: none;
+}
+
+.voice-waves::before {
+  content: "";
+  position: absolute;
+  inset: -22px -14px 0;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 88%, transparent) 45%);
+  -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent);
+}
+
+.voice-waves canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
+/* …and the last message stays clear of it. Inside the content, not the feed's padding:
+   the pin to the newest message watches the content grow. */
+.chat-pane:has(> .composer > .voice-waves) .feed-content::after {
+  content: "";
+  height: 40px; /* and the gap between messages */
+}
+
 /* ▶ on a bubble: a running or failed one is not a hover secret */
 .reaction-add.shown {
   opacity: 1;

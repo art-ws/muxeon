@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { CameraDialog } from "./Camera";
 import { PromptRackItems, SavePromptDialog } from "./PromptRack";
 import { VoiceLine } from "./VoiceLine";
+import { VoiceWaves } from "./VoiceWaves";
 import { blobUrl, uploadBlob } from "./api";
 import {
   type Attachment,
@@ -386,6 +387,10 @@ export function Composer(props: {
       )}
       {voiceLine && voice?.mode !== undefined && (
         <VoiceLine mode={voice.mode} level={voice.level} onClose={voice.stop} />
+      )}
+      {/* full-screen there is nothing above the card for them to be in */}
+      {voiceLine && voice?.mode !== undefined && voice.loudness !== undefined && !expanded && (
+        <VoiceWaves mode={voice.mode} level={voice.level} loudness={voice.loudness} />
       )}
       <div className="composer-shell" hidden={voiceLine}>
         <input

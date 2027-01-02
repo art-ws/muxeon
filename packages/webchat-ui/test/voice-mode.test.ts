@@ -269,6 +269,23 @@ describe("the voice mode", () => {
     expect(log.slice(-2)).toEqual(["listen", "go"]);
   });
 
+  test("an answer on its way is announced — unless the person is speaking", async () => {
+    const { mode, speaker, say } = await startMode();
+    speaker.add("dev", "a", "ru"); // its audio is still being made
+    expect(mode.view.get()).toMatchObject({ kind: "listening", preparing: true });
+    say("и ещё"); // the microphone is on all the while, and it must show
+    expect(mode.view.get()).toMatchObject({ kind: "listening", final: "и ещё" });
+    expect(mode.view.get()).not.toHaveProperty("preparing");
+  });
+
+  test("an answer that will not sound after all leaves no trace on the line", async () => {
+    const { mode, speaker } = await startMode();
+    speaker.add("dev", "a", "ru");
+    speaker.onSpeech("a", { state: "failed" });
+    expect(mode.view.get()).toMatchObject({ kind: "listening" });
+    expect(mode.view.get()).not.toHaveProperty("preparing");
+  });
+
   test("an answer waits for the person to finish", async () => {
     const { mode, speaker, played, say, hear } = await startMode({}, { a: ready("blob") });
     say("и ещё");

@@ -19,6 +19,8 @@ export interface VoicePrefs {
   readonly silence: number;
   /** Mark the sentence being read aloud (§24.7). */
   readonly highlight: boolean;
+  /** The waves over the line (§24.14). */
+  readonly waves: boolean;
 }
 
 export const DEFAULT_VOICE_PREFS: VoicePrefs = {
@@ -27,6 +29,7 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
   attach: false,
   silence: 30,
   highlight: true,
+  waves: true,
 };
 export const PAUSE_MIN = 1;
 export const PAUSE_MAX = 10;
@@ -80,7 +83,10 @@ export function saveVoicePrefs(prefs: VoicePrefs, storage: PrefStorage = localSt
 
 function normalize(value: unknown): VoicePrefs {
   if (typeof value !== "object" || value === null) return DEFAULT_VOICE_PREFS;
-  const { lang, mode, pause, word, attach, silence, highlight } = value as Record<string, unknown>;
+  const { lang, mode, pause, word, attach, silence, highlight, waves } = value as Record<
+    string,
+    unknown
+  >;
   return {
     ...(typeof lang === "string" ? { lang } : {}),
     mode: MODES.find((known) => known === mode) ?? DEFAULT_VOICE_PREFS.mode,
@@ -92,5 +98,6 @@ function normalize(value: unknown): VoicePrefs {
     attach: attach === true,
     silence: SILENCES.find((known) => known === silence) ?? DEFAULT_VOICE_PREFS.silence,
     highlight: highlight !== false,
+    waves: waves !== false,
   };
 }

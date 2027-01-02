@@ -26,6 +26,8 @@ export interface ComposerVoice {
   /** The running mode; absent ⇒ off. */
   readonly mode: VoiceMode | undefined;
   readonly level: Observable<number>;
+  /** Loudness of the answer being heard; absent ⇒ the waves are switched off (§24.14). */
+  readonly loudness: (() => number | undefined) | undefined;
   start(): void;
   stop(): void;
   /** Where the mode puts a text to be edited; returns the undo. */
@@ -186,7 +188,14 @@ export function useVoice(options: {
   return {
     composer:
       offered && peer !== undefined
-        ? { mode: running?.peer === peer ? running.mode : undefined, level, start, stop, bind }
+        ? {
+            mode: running?.peer === peer ? running.mode : undefined,
+            level,
+            loudness: options.prefs.waves ? sound.loudness : undefined,
+            start,
+            stop,
+            bind,
+          }
         : undefined,
     speech,
     // Stable enough for the feed's one-time subscription: everything is read late.

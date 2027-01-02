@@ -429,6 +429,12 @@ function VoiceSettings(props: VoiceSettingsProps & { panelLang: Lang }): React.J
         checked={prefs.highlight}
         onChange={(highlight) => onPrefs({ ...prefs, highlight })}
       />
+      <SettingSwitch
+        label={t("Animated waves")}
+        hint={t("Waves over the message field that show who is speaking")}
+        checked={prefs.waves}
+        onChange={(waves) => onPrefs({ ...prefs, waves })}
+      />
     </section>
   );
 }

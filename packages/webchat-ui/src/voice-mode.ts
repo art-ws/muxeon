@@ -32,6 +32,8 @@ export type VoiceView =
       readonly final: string;
       readonly tentative: string;
       readonly muted: boolean;
+      /** An answer is being made audible, and nothing has been said meanwhile. */
+      readonly preparing?: true;
       /** Seconds until the silence switches the mode off; only when that is near. */
       readonly offIn?: number;
       /** 0…1 of the way to sending; absent while the person goes on speaking. */
@@ -317,6 +319,9 @@ export class VoiceMode {
       if (!this.#editing) this.view.set({ kind: "speaking" });
     } else if (this.view.get().kind === "speaking") {
       this.#settling = setTimeout(() => this.#afterAnswer(), this.#options.settle ?? 300);
+    } else {
+      const view = this.view.get();
+      if (view.kind === "listening") this.#show(view.countdown); // an answer is in line, or left it
     }
   }
 
@@ -340,7 +345,8 @@ export class VoiceMode {
   #show(countdown?: number): void {
     const { kind } = this.view.get();
     if (this.#closed || this.#editing || kind === "problem") return;
-    if (this.#options.speaker.state.get().playing !== undefined) return; // it is on the line
+    const { playing, waiting } = this.#options.speaker.state.get();
+    if (playing !== undefined) return; // it is on the line
     const { final, tentative } = this.#utterance.text;
     if (this.#sending !== undefined && final === "" && tentative === "") {
       this.view.set({ kind: "sending", text: this.#sending });
@@ -351,6 +357,7 @@ export class VoiceMode {
       final,
       tentative,
       muted: this.#muted,
+      ...(waiting.length > 0 && this.#words() === "" ? { preparing: true as const } : {}),
       ...(this.#offIn !== undefined ? { offIn: this.#offIn } : {}),
       ...(countdown !== undefined ? { countdown } : {}),
     };

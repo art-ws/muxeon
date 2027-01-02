@@ -248,6 +248,7 @@
   "Getting ready…": "Готовлюсь…",
   "Sending…": "Отправляю…",
   "The agent is speaking": "Говорит агент",
+  "The voice is being prepared": "Готовится озвучка",
   "Correct the text": "Поправить текст",
   "Send now": "Отправить сейчас",
   "Stop": "Стоп",
@@ -282,6 +283,8 @@
   "min": "мин",
   "Attach the recording": "Прикреплять запись",
   "Highlight what is read": "Подсвечивать читаемое",
+  "Animated waves": "Анимация волн",
+  "Waves over the message field that show who is speaking": "Волны над полем ввода показывают, кто сейчас говорит",
   "Mark the sentence being read aloud and keep it in view": "Отмечать предложение, которое звучит, и держать его на виду",
   "Send the sound of each dictated message along with its text": "Отправлять вместе с текстом и звук каждого надиктованного сообщения"
 }

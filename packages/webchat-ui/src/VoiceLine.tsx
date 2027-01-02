@@ -24,6 +24,7 @@ function statusOf(view: VoiceView): string {
     case "loading":
       return "Getting ready…";
     case "listening":
+      if (view.preparing === true) return "The voice is being prepared";
       return view.muted ? "The microphone is off" : "Listening";
     case "sending":
       return "Sending…";

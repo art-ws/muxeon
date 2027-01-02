@@ -117,9 +117,11 @@ function followFeed(first: Range | undefined): { reveal(range: Range): void; clo
       if (!following) return;
       const at = range.getBoundingClientRect();
       const seen = feed.getBoundingClientRect();
-      // The composer floats over the end of the feed: what is under it is not seen.
+      // The composer, and the waves above it, float over the end of the feed: what is
+      // under them is not seen.
       const composer = feed.parentElement?.querySelector(":scope > .composer");
-      const bottom = Math.min(seen.bottom, composer?.getBoundingClientRect().top ?? seen.bottom);
+      const cover = composer?.querySelector(":scope > .voice-waves") ?? composer;
+      const bottom = Math.min(seen.bottom, cover?.getBoundingClientRect().top ?? seen.bottom);
       if (at.top >= seen.top + MARGIN && at.bottom <= bottom - MARGIN) return;
       moved = true;
       const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;

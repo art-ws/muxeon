@@ -4,6 +4,7 @@
 
 import { blobUrl } from "./api";
 import type { Sound } from "./speaker";
+import { loudnessOf } from "./waves";
 
 /** A sound being heard: what reading along needs of it (§24.7). */
 export interface Playback {
@@ -18,6 +19,13 @@ export class BrowserSound implements Sound {
   #context: AudioContext | undefined;
   #source: AudioBufferSourceNode | undefined;
   #loading: AbortController | undefined;
+  #loudness: (() => number) | undefined;
+
+  /**
+   * How loud it is at this very moment, 0…1 (§24.14): undefined while a sound is being
+   * loaded, 0 once it has ended.
+   */
+  loudness = (): number | undefined => this.#loudness?.();
 
   /** Call from a click: this is what the browser's autoplay rule asks for. */
   unlock(): AudioContext {
@@ -35,6 +43,7 @@ export class BrowserSound implements Sound {
     const context = this.unlock();
     const loading = new AbortController();
     this.#loading = loading;
+    this.#loudness = undefined;
     const source = context.createBufferSource();
     try {
       const response = await fetch(blobUrl(blob), { signal: loading.signal });
@@ -54,6 +63,15 @@ export class BrowserSound implements Sound {
       const from = context.currentTime;
       // What is played now is heard a little later — over Bluetooth, noticeably.
       const position = (): number => context.currentTime - from - (context.outputLatency || 0);
+      let at: ((seconds: number) => number) | undefined;
+      const loudness = (): number => {
+        at ??= loudnessOf(buffer.getChannelData(0), buffer.sampleRate);
+        return at(position());
+      };
+      this.#loudness = loudness;
+      source.addEventListener("ended", () => {
+        if (this.#loudness === loudness) this.#loudness = () => 0; // else the next one loads
+      });
       const ended = this.onStart?.({ buffer, position });
       if (ended !== undefined) source.addEventListener("ended", ended);
     });

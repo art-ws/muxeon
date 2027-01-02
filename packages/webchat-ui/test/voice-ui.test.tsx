@@ -62,6 +62,8 @@ describe("the voice line", () => {
       "The microphone is off",
     );
     expect(line({ kind: "loading", progress: 0.42 })).toContain("Getting ready… 42%");
+    const waiting = { kind: "listening", final: "", tentative: "", muted: false } as const;
+    expect(line({ ...waiting, preparing: true })).toContain("The voice is being prepared");
     const speaking = line({ kind: "speaking" });
     expect(speaking).toContain("The agent is speaking");
     expect(speaking).toContain("Stop");
@@ -87,6 +89,7 @@ const composer = (voice?: Partial<ComposerVoice>): string =>
           : {
               mode: undefined,
               level: new Observable(0),
+              loudness: () => undefined,
               start: () => undefined,
               stop: () => undefined,
               bind: () => () => undefined,
@@ -111,6 +114,19 @@ describe("the composer", () => {
     expect(editing).not.toContain("voice-line");
     expect(editing).toContain("the agent is paused");
     expect(editing).toContain("Back to voice mode");
+  });
+
+  test("the waves: with the line, not with the field, a problem or the setting off", () => {
+    const listening = { kind: "listening", final: "", tentative: "", muted: false } as const;
+    const waves = (view: VoiceView, voice: Partial<ComposerVoice> = {}): boolean =>
+      composer({ mode: modeWith(view), ...voice }).includes("voice-waves");
+    expect(waves(listening)).toBe(true);
+    expect(waves({ kind: "speaking" })).toBe(true);
+    expect(waves({ kind: "loading" })).toBe(false);
+    expect(waves({ kind: "editing" })).toBe(false);
+    expect(waves({ kind: "problem", problem: "denied" })).toBe(false);
+    expect(waves(listening, { loudness: undefined })).toBe(false);
+    expect(composer({})).not.toContain("voice-waves");
   });
 });
 
@@ -237,6 +253,7 @@ describe("the Voice block of the settings", () => {
       "Send word",
       "Attach the recording",
       "Highlight",
+      "Animated waves",
     ]) {
       expect(html).toContain(label);
     }
@@ -280,6 +297,7 @@ describe("voice preferences", () => {
       attach: true,
       silence: 0,
       highlight: false,
+      waves: false,
     };
     saveVoicePrefs(mine, box);
     expect(loadVoicePrefs(box)).toEqual(mine);
