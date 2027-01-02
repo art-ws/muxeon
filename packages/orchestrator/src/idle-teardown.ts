@@ -15,6 +15,7 @@
 // tmux — it owns timing/eligibility only, like the down-probe (§8.2).
 
 import type { AgentStatus } from "@muxeon/core";
+import { abortableSleep } from "./retention";
 
 /** The 1h default window (FR-92) — `teardown.idle: true` resolves to this. */
 export const IDLE_TEARDOWN_DEFAULT_MS = 60 * 60 * 1000;
@@ -52,15 +53,12 @@ export interface IdleTeardownOptions {
   readonly sleep?: (ms: number) => Promise<void>;
 }
 
-const defaultSleep = (ms: number): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, ms));
-
 export class IdleTeardownSweeper {
   readonly #targets: readonly IdleTeardownTarget[];
   readonly #byName: Map<string, IdleTeardownTarget>;
   readonly #intervalMs: number;
   readonly #now: () => number;
-  readonly #sleep: (ms: number) => Promise<void>;
+  readonly #sleep: ((ms: number) => Promise<void>) | undefined;
   /** Per-agent last activity (a routed message OR the last non-idle observation). */
   readonly #last = new Map<string, number>();
   /** Agents with a teardown op in flight — don't pile the lane up across ticks. */
@@ -71,7 +69,7 @@ export class IdleTeardownSweeper {
     this.#byName = new Map(options.targets.map((t) => [t.name, t]));
     this.#intervalMs = options.intervalMs ?? 60_000;
     this.#now = options.now ?? Date.now;
-    this.#sleep = options.sleep ?? defaultSleep;
+    this.#sleep = options.sleep;
   }
 
   /** Record transport activity for a participant (router onRouted, §8.2). */
@@ -125,11 +123,15 @@ export class IdleTeardownSweeper {
     }
   }
 
-  /** Production loop: sweep, then sleep, until aborted. */
+  /**
+   * Production loop: sweep, then sleep, until aborted. The sleep hears the abort: a
+   * minute of it kept the whole server from stopping (the stop waits for every loop).
+   */
   async run(signal: AbortSignal): Promise<void> {
+    const sleep = this.#sleep ?? ((ms: number) => abortableSleep(ms, signal));
     while (!signal.aborted) {
       await this.tick();
-      if (!signal.aborted) await this.#sleep(this.#intervalMs);
+      if (!signal.aborted) await sleep(this.#intervalMs);
     }
   }
 }

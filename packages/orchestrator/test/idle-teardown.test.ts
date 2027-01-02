@@ -179,6 +179,17 @@ describe("IdleTeardownSweeper (FR-92, §5.1)", () => {
   });
 });
 
+describe("IdleTeardownSweeper.run", () => {
+  test("a stop does not sit out the minute between two sweeps", async () => {
+    const controller = new AbortController();
+    const run = new IdleTeardownSweeper({ targets: [] }).run(controller.signal);
+    await Bun.sleep(5);
+    controller.abort();
+    const ended = await Promise.race([run.then(() => true), Bun.sleep(1000).then(() => false)]);
+    expect(ended).toBe(true);
+  });
+});
+
 describe("IdleTeardownSweeper × pause (§16.3, §10.20, FR-118)", () => {
   test("a PAUSED agent is never reaped — the pause is what stopped its transport", async () => {
     let clock = 0;
