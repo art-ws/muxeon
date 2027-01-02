@@ -270,7 +270,11 @@ describe("the Voice block of the settings", () => {
   });
 
   test("what does not apply is not shown", () => {
-    expect(settings({ ...DEFAULT_VOICE_PREFS, mode: "word" })).not.toContain("Silence that ends");
+    for (const mode of ["word", "manual"] as const) {
+      const html = settings({ ...DEFAULT_VOICE_PREFS, mode });
+      expect(html).not.toContain("Silence that ends");
+      expect(html).toContain("Send word");
+    }
     expect(settings({ ...DEFAULT_VOICE_PREFS, mode: "pause" })).not.toContain("Send word");
   });
 });
@@ -291,7 +295,7 @@ describe("voice preferences", () => {
     expect(loadVoicePrefs(box)).toEqual(DEFAULT_VOICE_PREFS);
     const mine: VoicePrefs = {
       lang: "en",
-      mode: "word",
+      mode: "manual",
       pause: 4,
       word: "over",
       attach: true,

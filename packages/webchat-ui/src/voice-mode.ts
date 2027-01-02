@@ -174,10 +174,14 @@ export class VoiceMode {
   /**
    * Silence counts only while the line listens and nothing is expected: not while an
    * answer is heard or on its way, a message is leaving, or a text is corrected by hand.
+   * Sending by hand, nor while a text waits on the line: only the person sends it.
    */
   #watch({ after, awaiting, off }: NonNullable<VoiceModeOptions["silence"]>): void {
     const { waiting } = this.#options.speaker.state.get();
-    if (this.view.get().kind !== "listening" || waiting.length > 0 || awaiting()) this.#stir();
+    const kept = this.#options.rules.mode === "manual" && this.#words() !== "";
+    if (this.view.get().kind !== "listening" || waiting.length > 0 || kept || awaiting()) {
+      this.#stir();
+    }
     const left = this.#quietSince + after - Date.now();
     if (left <= 0) {
       off();

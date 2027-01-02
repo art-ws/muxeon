@@ -406,6 +406,26 @@ describe("switching off after silence", () => {
     expect(line.composer).toEqual(["Так."]); // said and not sent: not lost
   });
 
+  test("sending by hand: the text waits on the line, and only an empty line goes off", async () => {
+    let off = 0;
+    const line = await startMode({
+      rules: { mode: "manual", pause: 2.5, word: "отправить" },
+      silence: { after: 60, awaiting: () => false, off: () => ++off && line.mode.close() },
+    });
+    line.hear(1, { type: "commit", words: [{ text: "Так", start: 0.5, end: 1 }] });
+    line.hear(90);
+    await tick(150);
+    expect(off).toBe(0);
+    expect(line.sent).toEqual([]);
+    expect(line.mode.view.get()).toMatchObject({ kind: "listening", final: "Так" });
+    line.mode.act(); // the button
+    await tick(5);
+    expect(line.sent).toEqual(["Так."]);
+    await tick(120);
+    expect(off).toBe(1);
+    expect(line.composer).toEqual([]);
+  });
+
   test("while the agent works, its answer is heard or a text is corrected, it waits", async () => {
     let busy = true;
     const line = await start(60, () => busy);

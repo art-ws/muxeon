@@ -11,7 +11,8 @@
 import type { VoiceEvent, VoiceWord } from "./voice-engine";
 import { joinWords } from "./voice-recognizer";
 
-export type VoiceSendMode = "both" | "pause" | "word";
+/** `manual` is `word` whose text also stays on the line until it is sent (§24.3). */
+export type VoiceSendMode = "both" | "pause" | "word" | "manual";
 
 export interface UtteranceRules {
   readonly mode: VoiceSendMode;
@@ -36,6 +37,13 @@ const WORD_SILENCE = 0.7;
 const COUNTDOWN_FROM = 0.7;
 /** The engine places a pause slightly before or after the last word's end. */
 const EOU_SLACK = 0.1;
+/**
+ * Sound kept after the last word when the send word follows. Up to the send word itself
+ * would be too much: its beginning came out of the second pass as a word of its own.
+ */
+const TAIL = 0.1;
+/** What the live pass makes of a send word it closes too early; not a word otherwise. */
+const CUT_SHORT: Readonly<Record<string, string>> = { отправить: "отпра" };
 
 export class Utterance {
   #rules: UtteranceRules;
@@ -79,7 +87,7 @@ export class Utterance {
       const stop = sendWordLength(words, this.#rules.word);
       if (stop > 0) return this.#finish(words.slice(0, -stop), words.at(-stop)?.start);
     }
-    if (mode === "word") return { kind: "listen" };
+    if (mode === "word" || mode === "manual") return { kind: "listen" };
     // A thought that sounds unfinished — or a pause the engine has not confirmed — gets
     // twice the time.
     const limit = paused && (this.#eou?.p ?? 0) > 0.5 ? pause : pause * 2;
@@ -106,7 +114,9 @@ export class Utterance {
     const text = tidyTranscript(joinWords(words));
     const first = words[0];
     if (first === undefined || text === "") return { kind: "drop" };
-    return { kind: "send", from: first.start, until: cut ?? this.#now, text };
+    const end = (words.at(-1) ?? first).end + TAIL;
+    const until = cut === undefined ? this.#now : Math.min(cut, end);
+    return { kind: "send", from: first.start, until, text };
   }
 }
 
@@ -124,7 +134,9 @@ function sendWordLength(words: readonly VoiceWord[], sendWord: string): number {
     .filter((part) => part !== "");
   if (wanted.length === 0 || wanted.length > words.length) return 0;
   const said = words.slice(-wanted.length).map((word) => plain(word.text));
-  return said.every((word, i) => word === wanted[i]) ? wanted.length : 0;
+  const same = (word: string, i: number): boolean =>
+    word === wanted[i] || word === CUT_SHORT[wanted[i] ?? ""];
+  return said.every(same) ? wanted.length : 0;
 }
 
 /**

@@ -36,7 +36,7 @@ export const PAUSE_MAX = 10;
 /** All longer than the longest pause that sends: a message is never cut off by this. */
 export const SILENCES: readonly number[] = [30, 60, 120, 300, 0];
 
-const MODES: readonly VoiceSendMode[] = ["both", "pause", "word"];
+const MODES: readonly VoiceSendMode[] = ["both", "pause", "word", "manual"];
 const SEND_WORDS: Readonly<Record<string, string>> = { ru: "отправить", uk: "надіслати" };
 const KEY = "muxeon-pref:voice";
 

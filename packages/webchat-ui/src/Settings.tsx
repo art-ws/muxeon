@@ -311,6 +311,7 @@ const SEND_MODES: readonly { readonly mode: VoiceSendMode; readonly label: strin
   { mode: "both", label: "after the word or a pause" },
   { mode: "pause", label: "after a pause" },
   { mode: "word", label: "after the word only" },
+  { mode: "manual", label: "manually: the word or the button" },
 ];
 
 const PAUSES = [PAUSE_MIN, 1.5, 2, 2.5, 3, 4, 5, 7, PAUSE_MAX];
@@ -346,7 +347,7 @@ function VoiceSettings(props: VoiceSettingsProps & { panelLang: Lang }): React.J
           ))}
         </select>
       </SettingField>
-      <SettingField label={t("Send messages")} hint={t("When a dictated message leaves by itself")}>
+      <SettingField label={t("Send messages")} hint={t("What sends a dictated message")}>
         <select
           className="settings-select"
           aria-label={t("Send messages")}
@@ -360,7 +361,7 @@ function VoiceSettings(props: VoiceSettingsProps & { panelLang: Lang }): React.J
           ))}
         </select>
       </SettingField>
-      {prefs.mode !== "word" && (
+      {(prefs.mode === "both" || prefs.mode === "pause") && (
         <SettingField
           label={t("Pause")}
           hint={t("Silence that ends the message; an unfinished thought gets twice as long")}

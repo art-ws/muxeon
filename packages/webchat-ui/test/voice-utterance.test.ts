@@ -66,8 +66,9 @@ describe("recorded speech", () => {
     expect((verdict as { text: string }).text).toContain("отом зад");
   });
 
-  test("by word only: no pause ever sends", () => {
-    expect(play(fixture("sentences"), { mode: "word" })).toMatchObject({
+  test.each(["word", "manual"] as const)("by %s: no pause ever sends, the word does", (mode) => {
+    expect(play(fixture("word"), { mode }).verdict.kind).toBe("send");
+    expect(play(fixture("sentences"), { mode })).toMatchObject({
       verdict: { kind: "listen" },
       countdowns: 0,
     });
@@ -117,6 +118,22 @@ describe("the rules", () => {
       ],
     ];
     expect(play(events, { word: "все шлем" }).verdict).toMatchObject({ text: "Готово.", until: 1 });
+  });
+
+  test("the sound ends with the message: nothing of the send word is left in it", () => {
+    const { verdict } = play([
+      [6, [commit(word("Готово.", 0, 1), word("Отправить.", 4.9, 5.5)), eou(5.6, 0.9)]],
+    ]);
+    expect((verdict as { until: number }).until).toBeCloseTo(1.1);
+  });
+
+  test("the send word closed too early by the engine still sends", () => {
+    const events: [number, VoiceEvent[]][] = [
+      [2, [commit(word("Готово.", 0, 1), word("Отпра.", 1.5, 1.9)), eou(2, 0.9)]],
+    ];
+    expect(play(events, { mode: "manual" }).verdict).toMatchObject({ text: "Готово." });
+    expect(withoutSendWord("Готово. Отпра.", RULES)).toBe("Готово.");
+    expect(play(events, { mode: "manual", word: "готов" }).verdict.kind).toBe("listen");
   });
 
   test("the button sends what there is", () => {

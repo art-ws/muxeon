@@ -1558,6 +1558,9 @@ microphone. The composer turns into one line: an indicator that moves with your 
 the text as it is recognized, one main action and "×". Say your message and stop: after
 a pause — with a visible countdown — it is sent. Or finish with the word "send"
 ("отправить" in Russian): said **last** it sends at once and is not part of the message.
+To decide yourself when it leaves, set "Send messages" to "manually": the text is only
+recognized and stays on the line, however long you are silent, until you say the word or
+press the send button.
 
 - Click the text to correct it by hand; click the indicator to mute the microphone.
 - The answer plays by itself. While it plays the microphone is not listened to, so the
