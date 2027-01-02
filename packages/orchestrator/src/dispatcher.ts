@@ -104,6 +104,12 @@ export interface DispatcherOptions {
    * Absent ⇒ never paused (the operator egress pseudo-session, tests).
    */
   readonly isPaused?: () => boolean;
+  /**
+   * The server is about to restart with new settings (§26.7, FR-245): start NOTHING new
+   * — no dequeue, no re-send, no revive — and let the running turn finish. Unlike a
+   * pause it is not the agent's state: senders are not refused, their messages wait.
+   */
+  readonly isHeld?: () => boolean;
 }
 
 const defaultSleep = (ms: number): Promise<void> =>
@@ -125,6 +131,7 @@ export class Dispatcher {
   readonly #reviveDown: (() => Promise<void>) | undefined;
   readonly #exchange: TurnExchangePort | undefined;
   readonly #isPaused: (() => boolean) | undefined;
+  readonly #isHeld: () => boolean;
 
   constructor(options: DispatcherOptions) {
     this.#paths = options.paths;
@@ -141,6 +148,7 @@ export class Dispatcher {
     this.#reviveDown = options.reviveDown;
     this.#exchange = options.exchange;
     this.#isPaused = options.isPaused;
+    this.#isHeld = options.isHeld ?? (() => false);
   }
 
   /** Operator-declared do-not-disturb (§16.3, FR-118) — the drain hold. */
@@ -165,7 +173,7 @@ export class Dispatcher {
 
   /** Re-send an in-flight cur/ file after a crash (at-least-once, §10.9). */
   async recover(signal?: AbortSignal): Promise<void> {
-    if (this.#state.status !== "idle") return;
+    if (this.#state.status !== "idle" || this.#isHeld()) return;
     const item = await readCur(this.#paths);
     if (item === null) return;
     // Pause injects nothing, re-sends included (§16.3) — except the agent's OWN
@@ -179,6 +187,7 @@ export class Dispatcher {
     let processed = 0;
     while (this.#state.status === "idle") {
       await this.#control.drain(); // control ops apply between turns (§8.5)
+      if (this.#isHeld()) break; // a restart is waiting for this agent (§26.7)
       // The pause hold (§16.3, FR-118) is re-read every iteration — a pause set
       // mid-drain stops the NEXT turn, never the running one; the queue keeps its
       // records and drains in full on resume (§10.3/§10.9). While paused the hold
@@ -334,7 +343,7 @@ export class Dispatcher {
    */
   async maybeRevive(): Promise<void> {
     if (this.#reviveDown === undefined) return;
-    if (this.paused) return; // nothing will be injected anyway (§16.3, FR-118)
+    if (this.paused || this.#isHeld()) return; // nothing will be injected (§16.3, §26.7)
     const hasWork =
       (await readCur(this.#paths)) !== null || (await listPendingOrdered(this.#paths)).length > 0;
     if (hasWork) await this.#reviveDown();

@@ -25,9 +25,9 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, stat, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import type { Signal } from "@muxeon/core";
 import type { BlobStore } from "@muxeon/orchestrator";
+import { abortableSleep } from "@muxeon/routines";
 import { ingestAttachment } from "./attach";
 
 export interface OutboxMonitorOptions {
@@ -109,7 +109,8 @@ export class OutboxMonitor {
   /** The production loop: tick and sleep until aborted (§8.2). */
   async run(signal: AbortSignal): Promise<void> {
     const interval = this.#o.pollIntervalMs ?? 1000;
-    const doze = this.#o.sleep ?? ((ms: number) => sleep(ms));
+    // Woken by a stop: a whole second per restart is what the pause between ticks cost.
+    const doze = this.#o.sleep ?? ((ms: number) => abortableSleep(ms, signal));
     while (!signal.aborted) {
       await this.tick();
       if (!signal.aborted) await doze(interval);

@@ -96,6 +96,23 @@ export interface RemotePeerRow {
 /** Panel role (§17.2/§17.7, FR-121/FR-131). Declared here so webchat stays free of a config dep. */
 export type WebchatRole = "admin" | "user";
 
+/** One request of the settings editor (§26.6), already past the auth and admin gates. */
+export interface SettingsRequest {
+  readonly method: string;
+  /** What follows `/api/config`: "" or "/apply". */
+  readonly path: string;
+  readonly body: Readonly<Record<string, unknown>> | undefined;
+  readonly user: string;
+}
+
+/**
+ * The server's settings editor behind the panel (§26.6, FR-243). A gateway rather than a
+ * set of methods: this package decides WHO may ask, the server owns everything else.
+ */
+export interface SettingsGateway {
+  handle(request: SettingsRequest): Promise<{ readonly status: number; readonly body: unknown }>;
+}
+
 export interface WebchatPorts {
   /**
    * The identity's topology neighbours that have a chat (§10.2) — agents and, since

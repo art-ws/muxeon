@@ -43,6 +43,7 @@ import type { HistoryPage, HistoryStore } from "./history";
 import type {
   ConsoleAttachment,
   MessagePhase,
+  SettingsGateway,
   TransportObservability,
   WebchatLifecycle,
   WebchatPorts,
@@ -212,6 +213,8 @@ export interface WebchatVoice {
 }
 
 export interface WebchatConnectorOptions {
+  /** The settings editor (§26.6); absent ⇒ its endpoints answer 503. */
+  readonly settings?: SettingsGateway;
   /**
    * Legacy single-operator binding (§12.1). Absent in users mode (§17.2) — the
    * identities then come from `users`, and every surface is per-user (FR-127).
@@ -814,6 +817,9 @@ export class WebchatConnector implements ChannelConnector {
     if (url.pathname === "/api/send" && req.method === "POST") return this.handleSend(req, me);
     if (url.pathname === "/api/peers" && req.method === "GET") return this.handlePeers(me);
     if (url.pathname === "/api/server" && req.method === "GET") return this.handleServerInfo();
+    if (url.pathname === "/api/config" || url.pathname.startsWith("/api/config/")) {
+      return this.handleSettings(url.pathname.slice("/api/config".length), req, me);
+    }
     // history export/clear (FR-84): /api/history/<peer>/(export|clear) — matched
     // by SEGMENTS so a peer literally named "export" still pages normally.
     // Reactions (§19.5, FR-161/FR-162): the catalog, then place/remove on one
@@ -900,6 +906,17 @@ export class WebchatConnector implements ChannelConnector {
       return this.handleDownload(url, me);
     }
     return json({ error: "not found" }, 404);
+  }
+
+  // /api/config… (§26.6, FR-243): administrators only, whatever the method — reading the
+  // configuration tells who can reach what, which is not every user's business.
+  async handleSettings(path: string, req: Request, me: Identity): Promise<Response> {
+    if (me.role !== "admin") return json({ error: "administrators only" }, 403);
+    const settings = this.#options.settings;
+    if (settings === undefined) return json({ error: "settings are not wired" }, 503);
+    const body = req.method === "GET" ? undefined : await readJsonObject(req);
+    const reply = await settings.handle({ method: req.method, path, body, user: me.name });
+    return json(reply.body, reply.status);
   }
 
   // POST /api/login {user?, password} (§12.6, §17.4): `user` is required in users

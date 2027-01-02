@@ -19,6 +19,7 @@ import {
   keyOf,
   recordShape,
 } from "./registry";
+import type { ConfigPriority } from "./schema";
 
 /** The marker that removes a record of a named list. */
 export const DELETE_MARKER = "$delete";
@@ -56,6 +57,18 @@ export function mergeLayers(lower: Readonly<Dict>, upper: Readonly<Dict>): Merge
   const trace: Trace = { origins: new Map(), removed: new Map() };
   const value = mergeObject(CONFIG_REGISTRY, lower, upper, "", trace);
   return { value, origins: trace.origins, removed: trace.removed };
+}
+
+/** The result of two files under a priority — pure, so an edit can be tried first. */
+export function combine(
+  fixed: Readonly<Dict>,
+  runtime: Readonly<Dict> | undefined,
+  priority: ConfigPriority,
+): MergeResult {
+  const other = runtime ?? {};
+  const merged = priority === "runtime" ? mergeLayers(fixed, other) : mergeLayers(other, fixed);
+  // Without a runtime file the static one IS the configuration, byte for byte (§10.37).
+  return runtime === undefined ? { ...merged, value: fixed } : merged;
 }
 
 /** `shape` is undefined for a field the registry does not know: it merges by structure. */

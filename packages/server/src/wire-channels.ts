@@ -34,6 +34,7 @@ import {
   HistoryStore,
   type PromptStore,
   type ReactionsHub,
+  type SettingsGateway,
   type TransportObservability,
   WebchatConnector,
   type WebchatLifecycle,
@@ -70,6 +71,8 @@ export interface ConnectorDeps {
   readonly voice?: WebchatVoice;
   /** The prompt library store (§20, FR-183/FR-184); absent ⇒ the rack is off. */
   readonly prompts?: PromptStore;
+  /** Editing the configuration (§26.6, FR-243); absent ⇒ the panel offers no editor. */
+  readonly settings?: SettingsGateway;
 }
 
 /** Builds a connector from its (validated, $env-resolved) config; injectable for tests. */
@@ -135,6 +138,8 @@ export interface WireChannelsOptions {
    * every panel user gets their own rack out of the same instance.
    */
   readonly prompts?: PromptStore;
+  /** Editing the configuration (§26.6) — reachable through the panel only (§10.39). */
+  readonly settings?: SettingsGateway;
   readonly knownAgents: readonly string[];
   /** Aborts the egress dispatcher loops (shared with the agent dispatchers). */
   readonly signal: AbortSignal;
@@ -155,6 +160,12 @@ export async function wireChannels(options: WireChannelsOptions): Promise<Channe
   const blobs = await createBlobStore(options.root);
   const channels = new Map<string, ChannelRuntime>();
   const runs: Promise<void>[] = [];
+
+  // A channel that fails to start takes the started ones with it: otherwise their ports
+  // stay taken, and a boot with the previous settings (§26.7) cannot succeed either.
+  const stopAll = async (): Promise<void> => {
+    await Promise.allSettled([...channels.values()].map((c) => c.connector.stop()));
+  };
 
   for (const config of options.channels) {
     const operator = config.bindOperator;
@@ -184,6 +195,7 @@ export async function wireChannels(options: WireChannelsOptions): Promise<Channe
       ...(options.alarms !== undefined ? { alarms: options.alarms } : {}),
       ...(options.voice !== undefined ? { voice: options.voice } : {}),
       ...(options.prompts !== undefined ? { prompts: options.prompts } : {}),
+      ...(options.settings !== undefined ? { settings: options.settings } : {}),
       ...(users.length > 0 ? { users } : {}),
       ...(identity !== undefined ? { identity } : {}),
     });
@@ -196,7 +208,13 @@ export async function wireChannels(options: WireChannelsOptions): Promise<Channe
     };
 
     if (egress !== undefined) runs.push(egress.run(options.signal)); // dispatcher first (§8.2)
-    await connector.start(onInbound);
+    try {
+      await connector.start(onInbound);
+    } catch (error) {
+      await connector.stop().catch(() => undefined);
+      await stopAll();
+      throw error;
+    }
     if (egress !== undefined) {
       egress.registerDeliver((message) => connector.deliver(message)); // pending drains now
     }
@@ -223,13 +241,7 @@ export async function wireChannels(options: WireChannelsOptions): Promise<Channe
     });
   }
 
-  return {
-    channels,
-    runs,
-    stop: async () => {
-      await Promise.allSettled([...channels.values()].map((c) => c.connector.stop()));
-    },
-  };
+  return { channels, runs, stop: stopAll };
 }
 
 // The built SPA (§12.7): a soft asset lookup, not a runtime import — webchat-ui
@@ -396,6 +408,7 @@ function defaultConnectorFactory(config: ChannelConfig, deps: ConnectorDeps): Ch
       ...(deps.alarms !== undefined ? { alarms: deps.alarms } : {}),
       ...(deps.voice !== undefined ? { voice: deps.voice } : {}),
       ...(deps.prompts !== undefined ? { prompts: deps.prompts } : {}),
+      ...(deps.settings !== undefined ? { settings: deps.settings } : {}),
       ...(bind !== undefined ? { bind } : {}),
       ...(basePath !== undefined ? { basePath } : {}),
       ...(staticDir !== undefined ? { staticDir } : {}),

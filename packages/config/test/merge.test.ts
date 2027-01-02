@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { combine } from "../src/layers";
-import { mergeLayers } from "../src/merge";
+import { combine, mergeLayers } from "../src/merge";
 
 const agent = (name: string, extra: object = {}) => ({
   name,

@@ -7,12 +7,12 @@
 // the priority come from the static file's `runtimeConfig`, or from the command line,
 // which wins.
 
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { type ConfigLocation, RUNTIME_FILE_NAME } from "./discover";
 import { joinPointer } from "./env";
 import { ConfigError } from "./error";
-import { type MergeResult, mergeLayers } from "./merge";
+import { type MergeResult, combine } from "./merge";
 import { resolveRefs } from "./ref";
 import { type ConfigPriority, validateRuntimeConfig } from "./schema";
 
@@ -47,9 +47,9 @@ export function readLayers(
   readFile: (path: string) => string = (path) => readFileSync(path, "utf8"),
 ): ConfigLayers {
   const { configFile, configDir } = location;
-  const fixed = existsSync(configFile)
-    ? asTree(resolveRefs(parseFile(configFile, readFile), { baseFile: configFile, readFile }))
-    : {};
+  const entry = parseFile(configFile, readFile);
+  const fixed =
+    entry === undefined ? {} : asTree(resolveRefs(entry, { baseFile: configFile, readFile }));
   const block =
     fixed.runtimeConfig === undefined
       ? {}
@@ -62,10 +62,8 @@ export function readLayers(
   }
   const priority = options.priority ?? block.priority ?? "runtime";
   const enabled = options.enabled ?? true;
-  const runtime =
-    enabled && existsSync(runtimeFile)
-      ? asRuntime(parseFile(runtimeFile, readFile), runtimeFile)
-      : undefined;
+  const own = enabled ? parseFile(runtimeFile, readFile) : undefined;
+  const runtime = own === undefined ? undefined : asRuntime(own, runtimeFile);
   return {
     runtimeFile,
     priority,
@@ -74,18 +72,6 @@ export function readLayers(
     runtime,
     merged: combine(fixed, runtime, priority),
   };
-}
-
-/** The result of two layers under a priority — pure, so an edit can be tried first. */
-export function combine(
-  fixed: Readonly<Record<string, unknown>>,
-  runtime: Readonly<Record<string, unknown>> | undefined,
-  priority: ConfigPriority,
-): MergeResult {
-  const other = runtime ?? {};
-  const merged = priority === "runtime" ? mergeLayers(fixed, other) : mergeLayers(other, fixed);
-  // Without a runtime file the static one IS the configuration, byte for byte (§10.37).
-  return runtime === undefined ? { ...merged, value: fixed } : merged;
 }
 
 /** Which file a value came from; undefined — from neither, the default applies. */
@@ -118,12 +104,19 @@ export function layersSummary(layers: ConfigLayers): string | undefined {
 }
 
 /**
- * Parsed JSON whose keys never reach an object's prototype: `__proto__` in a settings
+ * Either file may be missing (undefined). Parsed JSON whose keys never reach an object's prototype: `__proto__` in a settings
  * file is a plain key to JSON.parse, and copying it would be an assignment.
  */
 function parseFile(path: string, readFile: (path: string) => string): unknown {
+  let text: string;
   try {
-    return JSON.parse(readFile(path), (key, value) => (key === "__proto__" ? undefined : value));
+    text = readFile(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+  try {
+    return JSON.parse(text, (key, value) => (key === "__proto__" ? undefined : value));
   } catch (cause) {
     const detail = cause instanceof Error ? cause.message : String(cause);
     throw new ConfigError(`${basename(path)} is not valid JSON: ${detail}`);

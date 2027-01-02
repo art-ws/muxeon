@@ -130,6 +130,7 @@ import {
   ReactionStore,
   ReactionUsage,
   ReactionsHub,
+  type SettingsGateway,
   SpeechHub,
   WebchatConnector,
   type WebchatLifecycle,
@@ -177,6 +178,10 @@ export interface BootstrapOptions {
   /** Command-line ranking of the two settings files (§26.2). */
   readonly runtime?: RuntimeOptions;
   readonly env?: EnvSource;
+  /** Reads the settings files; default fs. A return to earlier settings reads a snapshot. */
+  readonly readFile?: (path: string) => string;
+  /** The settings editor behind the panel (§26.6); absent ⇒ no editor. */
+  readonly settings?: SettingsGateway;
   /** Adapter registry; default the built-in (claude). Injectable for tests. */
   readonly registry?: AdapterRegistry;
   /** Attach probe; default tmux has-session. Injectable for tests. */
@@ -260,6 +265,12 @@ export interface MuxeonServer {
   /** Federation runtime (§18, FR-137…FR-146); present when the config federates. */
   readonly federation?: FederationHandle;
   status(name: string): AgentStatus | undefined;
+  /** Start no new turns while on; the running ones finish (§26.7, FR-245). */
+  hold(on: boolean): void;
+  /** Agents in the middle of a turn. */
+  busy(): readonly string[];
+  /** Queue root <root> (§5.3). */
+  readonly queueRoot: string;
   stop(): Promise<void>;
 }
 
@@ -323,6 +334,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     ...(options.runtime !== undefined ? { runtime: options.runtime } : {}),
     knownAdapterTypes: probeRegistry.types(),
     ...(options.env !== undefined ? { env: options.env } : {}),
+    ...(options.readFile !== undefined ? { readFile: options.readFile } : {}),
   });
   const config = loaded.config;
 
@@ -520,6 +532,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
   const probe = options.probe ?? probeSession;
   const startedAtProbe = options.sessionStartedAt ?? probeSessionStartedAt;
   const autoStart = options.autoStart ?? true;
+  let held = false; // a restart with new settings is waiting (§26.7)
   const abort = new AbortController();
   const runs: Promise<void>[] = [];
   const agents = new Map<string, AgentRuntime>();
@@ -638,6 +651,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       // no dequeue, no cur/ re-send, no lazy revive. A running turn still finishes,
       // and the control lane keeps draining (commands/lifecycle stay available).
       isPaused: () => isPaused(agent.name),
+      isHeld: () => held,
       // Raw mode (FR-88, §14.1): the operator's text reaches the terminal
       // verbatim — no attribution/exchange wrapping; otherwise the normal render.
       // The reply contract is resolved per message (§13.6, FR-156): `auto` follows
@@ -1549,6 +1563,7 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
       root,
       configDir: location.configDir,
       prompts: promptStore,
+      ...(options.settings !== undefined ? { settings: options.settings } : {}),
       ...(reactionsHub !== undefined ? { reactions: reactionsHub } : {}),
       alarms: alarmsHub,
       ...(speechHub !== undefined
@@ -2104,6 +2119,14 @@ export async function bootstrap(options: BootstrapOptions = {}): Promise<MuxeonS
     ...(rendezvous !== undefined ? { rendezvous } : {}),
     ...(federationHandle !== undefined ? { federation: federationHandle } : {}),
     status: (name) => agents.get(name)?.state.status,
+    hold: (on) => {
+      held = on;
+    },
+    busy: () =>
+      [...agents.values()]
+        .filter((agent) => agent.state.status === "busy")
+        .map((agent) => agent.name),
+    queueRoot: root,
     stop: async () => {
       abort.abort();
       await speechHub?.stop(); // a running synthesis is a child process (§24.6.1)

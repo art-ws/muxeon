@@ -5,14 +5,16 @@
 // — T18, T21–T23, T30–T33.
 
 import { layersSummary, parseLaunchArgs } from "@muxeon/config";
-import { bootstrap } from "./bootstrap";
 import { CLI_COMMANDS, runCli } from "./cli/cli";
+import { exposedToGit } from "./settings/files";
+import { ServerHost } from "./settings/host";
 import { createShutdownHandler } from "./shutdown";
 
 export * from "./bootstrap";
 export * from "./wire-channels";
 export * from "./cli/cli";
 export * from "./redact";
+export * from "./settings/host";
 export * from "./shutdown";
 
 async function launch(argv: readonly string[]): Promise<void> {
@@ -34,10 +36,19 @@ async function launch(argv: readonly string[]): Promise<void> {
     );
   });
   try {
-    const server = await bootstrap(parseLaunchArgs(argv));
+    const host = await ServerHost.start({
+      ...parseLaunchArgs(argv),
+      onDead: () => process.exit(1),
+    });
+    const { server } = host;
     const summary = layersSummary(server.layers);
     if (summary !== undefined) process.stdout.write(`muxeon: ${summary}\n`);
     for (const warning of server.warnings) process.stderr.write(`muxeon: warning: ${warning}\n`);
+    if (exposedToGit(host.location.stateDir)) {
+      process.stderr.write(
+        "muxeon: warning: state/secrets.json is not ignored by git — add it to .gitignore\n",
+      );
+    }
     process.stdout.write(`muxeon: booted; ${server.agents.size} agent(s)\n`);
     for (const agent of server.agents.values()) {
       process.stdout.write(`  - ${agent.name} (${agent.session}): ${agent.state.status}\n`);
@@ -61,7 +72,7 @@ async function launch(argv: readonly string[]): Promise<void> {
       );
     }
     const onSignal = createShutdownHandler({
-      stop: () => server.stop(),
+      stop: () => host.stop(),
       exit: (code) => process.exit(code),
       warn: (message) => process.stderr.write(`muxeon: warning: ${message}\n`),
     });

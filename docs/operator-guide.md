@@ -209,6 +209,36 @@ muxeon config check           # would the server start?
 
 An unknown field is reported at start as `unknown setting … — ignored`.
 
+### 2.2 Changing settings while the server runs (§26.6–§26.8, FR-243…FR-247)
+
+An administrator of the panel (`role: "admin"`) can change any setting; the change goes
+into the runtime file only. Nobody else can: not other users, not agents, not the
+password-less `/admin` plane.
+
+**Applying** restarts the server inside its own process — well under a second on an idle
+instance. Agents' tmux sessions, queues, history and logins survive; the panel reconnects.
+If an agent is in the middle of a turn you choose: *wait* (new messages stay queued until
+it finishes) or *now* (its turn is cut short and the message is sent to it again).
+
+**If it does not work** — a taken port, a wrong token — the previous file and the previous
+server come back, and the reason is shown. A change of the panel's own address, or of your
+own password, must be confirmed from the new address within 60 seconds; otherwise it is
+undone too. A change cut off by a crash is undone by the next start. The file that failed
+is kept as `state/config-rejected.json`.
+
+**An agent's command, folder and environment** take effect with its next session: restart
+that agent when it suits you.
+
+What Muxeon keeps in `<config_dir>/state/` (all of it readable by its account only):
+
+| File | What |
+|---|---|
+| `secrets.json` | Values typed into secret fields. The settings hold `{ "$env": "NAME" }`; this file answers before the environment (after it with `"priority": "static"`). The values are never shown again and never reach the process environment, so agents do not inherit them. **Keep it out of git** — Muxeon warns if it is not ignored. |
+| `config-history/` | The last 50 versions: who, when, what. Secrets are left out. |
+
+Edits by hand keep working: the panel notices that a file differs from what is running,
+shows the difference and applies it when you say so.
+
 ## 3. Talking to agents through a channel (§3.2)
 
 Address an agent with `@name` anywhere in the message — the first matching

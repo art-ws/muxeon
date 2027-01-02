@@ -13,3 +13,4 @@ export * from "./registry-check";
 export * from "./merge";
 export * from "./layers";
 export * from "./mask";
+export * from "./edits";
