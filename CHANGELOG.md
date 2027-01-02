@@ -7,6 +7,8 @@
 
   Administration → Routines: create, change, switch, run and delete what agents do by the clock. The next three runs are counted by the server, the list says how the last one ended, and saving works at once. `report` names who gets the agent's answer; it arrives in that chat marked with the routine's title. ([6bde185](https://github.com/art-ws/muxeon/commit/6bde18598d1a03a7b17fa4927324e469f27275a0))
 
+  Without `tz` a routine's time is now UTC, as documented; up to 0.1.38 it was the machine's. If your routine files have no `tz`, add it.
+
 ## [0.1.38](https://github.com/art-ws/muxeon/compare/v0.1.37...v0.1.38) (2027-01-02)
 
 
